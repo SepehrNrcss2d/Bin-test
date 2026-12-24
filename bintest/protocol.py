@@ -43,12 +43,12 @@ def monitor_frame(message):
     return None
 
 
-def choose_ports():
-    """Choose adjacent UDP ports to accommodate common start.sh launchers."""
+def choose_ports(official=False):
+    """Use competition ports for official launchers, otherwise find an available block."""
     import random
 
-    for _ in range(50):
-        base = random.randrange(18000, 54000)
+    candidates = [6000] if official else (random.randrange(18000, 54000) for _ in range(50))
+    for base in candidates:
         with ExitStack() as stack:
             try:
                 for port in range(base, base+3):
@@ -57,7 +57,8 @@ def choose_ports():
             except OSError:
                 continue
             return base, base+1, base+2
-    raise ConfigError("Unable to allocate three UDP ports")
+    raise ConfigError("Required competition ports 6000–6002 are busy" if official
+                      else "Unable to allocate three UDP ports")
 
 
 class Monitor:

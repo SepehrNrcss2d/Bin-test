@@ -4,6 +4,7 @@ import os
 import shutil
 import signal
 import subprocess
+import sys
 import tarfile
 import time
 import zipfile
@@ -12,10 +13,11 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 
 from .archives import cache_archive, inspect_team, unpack
-from .config import ConfigError, require, write_json
+from .config import ConfigError, ROOT, require, write_json
 from .planning import batches
 from .protocol import BEFORE_KICK_OFF, TIME_OVER, Monitor, choose_ports, connected
 from .records import SEED, match_stats, pack_logs
+from .rules import periods
 
 
 class MatchError(ConfigError):
@@ -67,6 +69,10 @@ def server_arguments(server, rules, match, sync, ports, directory):
     port, trainer_port, coach_port = ports
     flags = {k: rules[k] for k in ("half_time", "nr_normal_halfs", "nr_extra_halfs",
                                    "penalty_shoot_outs", "simulator_step", "game_log_version")}
+    for key in ("extra_half_time", "golden_goal", "pen_nr_kicks", "pen_max_extra_kicks",
+                "pen_random_winner"):
+        if key in rules:
+            flags[key] = rules[key]
     flags.update(
         port=port, coach_port=trainer_port, olcoach_port=coach_port,
         auto_mode=False, synch_mode=sync, keepaway=False, keepaway_logging=False,
@@ -91,7 +97,9 @@ def team_launch(package, spec, match, side, ports, directory, state, attempt):
     }
     args = [value.format(**options) for value in spec["args"]]
     command = [str(launcher), *args]
-    if spec["launcher"] != "exec":
+    if spec["launcher"] == "robocup_player":
+        command = [sys.executable, str(ROOT / "bintest/launch_players.py"), str(launcher)]
+    elif spec["launcher"] != "exec":
         command.insert(0, spec["launcher"])
     env = process_environment() | {
         "BINTEST_STATE_DIR": str(state),
@@ -104,6 +112,8 @@ def team_launch(package, spec, match, side, ports, directory, state, attempt):
         "TD_MATCH_ID": f'{match["id"]}-a{attempt}',
         "TD_LAUNCH_ID": f'{match["id"]}-a{attempt}-{side}',
     }
+    if spec["launcher"] == "robocup_player":
+        env.update(RCSS_PORT=str(port), RCSS_COACH_PORT=str(coach_port))
     if libraries:
         env["LD_LIBRARY_PATH"] = os.pathsep.join(map(str, libraries))
     return process_group(command, cwd, env, directory / f"{side}.stderr.log")
@@ -151,21 +161,28 @@ def wait_roster(monitor, server, running, names, expected, deadline):
             ready_at = None
 
 
-def play_halves(monitor, server, teams, names, rules):
-    halftime = rules["half_time"] * 1000 // rules["simulator_step"]
+def play_periods(monitor, server, teams, names, rules):
+    schedule = periods(rules)
     deadline = time.monotonic() + rules["match_timeout"]
     last_progress = time.monotonic()
     last_cycle = -1
-    last_kickoff = time.monotonic()
+    kicks = {0: time.monotonic()}
+    stopped = {}
     monitor.kickoff()
     while True:
         # A launcher may exit normally once server sends time_over. Read that
         # frame before judging launcher exits and shutdown.
-        frame = next_frame(monitor, server, deadline, "play")
+        stall_deadline = last_progress + 50
+        try:
+            frame = next_frame(monitor, server, min(deadline, stall_deadline), "play")
+        except MatchError as error:
+            if error.status == "match_timeout" and stall_deadline < deadline:
+                raise MatchError("stalled", f"No cycle progress after {last_cycle}") from error
+            raise
         if frame.names != names:
             raise MatchError("invalid", "Team identities changed after kick-off")
         if frame.mode == TIME_OVER:
-            if frame.cycle < halftime * rules["nr_normal_halfs"]:
+            if frame.cycle < schedule.normal_end:
                 raise MatchError("invalid", f"Early time_over at cycle {frame.cycle}")
             return
         now = time.monotonic()
@@ -177,17 +194,19 @@ def play_halves(monitor, server, teams, names, rules):
             code = team.poll()
             if code not in (None, 0) or (code == 0 and not group_alive(team)):
                 # UDP may contain slightly older frames than the launcher.
-                if frame.cycle < halftime * rules["nr_normal_halfs"] - 5:
+                since = stopped.setdefault(team.pid, now)
+                if frame.cycle < schedule.normal_end - 5 or now - since >= 1:
                     raise MatchError("team_exit", f"Launch group failed at cycle {frame.cycle}")
-        if (frame.mode == BEFORE_KICK_OFF and frame.cycle in (0, halftime)
-                and now - last_kickoff >= 1):
+        if (frame.mode == BEFORE_KICK_OFF and frame.cycle in schedule.starts
+                and now - kicks.get(frame.cycle, float("-inf")) >= 1):
             monitor.kickoff()
-            last_kickoff = now
+            kicks[frame.cycle] = now
 
 
 def run_trial(server, match, plan, packages, outputs, state, attempt, scratch):
     rules = plan["rules"]
-    ports = choose_ports()
+    official = any(plan["teams"][match[side]]["launcher"] == "robocup_player" for side in ("left", "right"))
+    ports = choose_ports(official=official)
     server_env = process_environment() | {"RCSS_CONF_DIR": str(scratch / "server-config")}
     argv = server_arguments(server, rules, match, plan["sync"], ports, outputs)
     write_json(outputs / "server-settings.json", {
@@ -215,7 +234,7 @@ def run_trial(server, match, plan, packages, outputs, state, attempt, scratch):
         wait_left(monitor, proc, left, names[0], deadline)
         right = stack.enter_context(prepared["right"])
         wait_roster(monitor, proc, (left, right), names, rules["players_per_team"], deadline)
-        play_halves(monitor, proc, (left, right), names, rules)
+        play_periods(monitor, proc, (left, right), names, rules)
         # Allow agents to finish writing summaries after time_over.
         time.sleep(1.5)
         signal_group(proc, signal.SIGTERM)

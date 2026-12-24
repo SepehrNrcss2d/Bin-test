@@ -1,0 +1,62 @@
+name: Validate the match harness offline
+"on":
+  push:
+    branches: [audit/robocup2026-binaries]
+    paths: [.github/workflows/validate-harness.yml]
+permissions:
+  contents: read
+jobs:
+  offline:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - run: python3 -m unittest discover -s tests -v
+      - name: Validate GitHub workflow expressions and inputs
+        run: go run github.com/rhysd/actionlint/cmd/actionlint@v1.7.11 -shellcheck= -pyflakes= .github/workflows/matches.yml .github/workflows/matches-advanced.yml .github/workflows/run-match-plan.yml
+  server:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          repository: rcsoccersim/rcssserver
+          ref: ce870013f2c6b31b9e93774abb2822c2f346c287
+          path: vendor/rcssserver
+          persist-credentials: false
+      - name: Build the pinned server
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends build-essential cmake ninja-build bison flex libboost-system-dev zlib1g-dev
+          server/build.sh vendor/rcssserver "$RUNNER_TEMP/server-build"
+      - name: Read all four server profiles with empty rosters
+        run: |
+          python3 - "$RUNNER_TEMP/server-build/rcssserver/bin/rcssserver" <<'PY'
+          import sys, tempfile, time
+          from pathlib import Path
+          from bintest.config import read_json, RULES
+          from bintest.protocol import BEFORE_KICK_OFF, Monitor, choose_ports
+          from bintest.rules import with_options
+          from bintest.runner import next_frame, process_environment, process_group, server_arguments
+          for et in (False, True):
+              for pk in (False, True):
+                  with tempfile.TemporaryDirectory() as work:
+                      d=Path(work)
+                      rules=with_options(read_json(RULES), et, pk)
+                      ports=choose_ports()
+                      argv=server_arguments(sys.argv[1], rules, {"seed":3}, False, ports, d)
+                      env={**process_environment(),"RCSS_CONF_DIR":str(d/"config")}
+                      with process_group(argv, d, env, d/"server.log") as server, Monitor(ports[0]) as monitor:
+                          try:
+                              f=next_frame(monitor, server, time.monotonic()+12, "server startup")
+                              assert f.cycle==0 and f.mode==BEFORE_KICK_OFF and f.names==("null","null")
+                          except Exception:
+                              print((d/"server.log").read_text(errors="replace")[-6000:])
+                              raise
+                      print(f"SERVER PROFILE OK extra_time={et} penalties={pk} cycle=0 empty_rosters=True")
+          PY

@@ -1,0 +1,91 @@
+name: Bin-test matches (advanced)
+
+"on":
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: Match format
+        type: choice
+        options: [single, pair, one-vs-all, round-robin, compare]
+        default: pair
+      team_a:
+        description: Team A IDs from teams/catalog.json, comma-separated
+        type: string
+      team_b:
+        description: Team B IDs, comma-separated. Leave blank for round robin.
+        type: string
+      name_a:
+        description: Optional server name for one ID in Team A
+        type: string
+      name_b:
+        description: Optional server name for one ID in Team B
+        type: string
+      games:
+        description: Matches per pairing
+        type: number
+        default: 2
+      parallel:
+        description: Maximum concurrent match jobs
+        type: number
+        default: 4
+      seed:
+        description: Initial player-type seed
+        type: number
+        default: 1200
+      seed_policy:
+        description: Fixed seed or increment per game in each pairing
+        type: choice
+        options: [fixed, increment]
+        default: increment
+      sync:
+        description: Synchronous server for compatible teams
+        type: boolean
+        default: true
+      swap:
+        description: Alternate left and right sides
+        type: boolean
+        default: true
+      memory:
+        description: Opponent memory across matches in one pairing
+        type: choice
+        options: [independent, continuous]
+        default: independent
+      logs:
+        description: RCG, RCL and process logs to retain
+        type: choice
+        options: [all, failed, summary]
+        default: failed
+      retries:
+        description: Additional attempt for a failed match (0 or 1)
+        type: number
+        default: 1
+      retention:
+        description: Days to retain match artifacts (1–30)
+        type: number
+        default: 7
+      retry_run_id:
+        description: Optional previous independent run ID to retry failed or missing matches
+        type: string
+      extra_time:
+        description: Play extra time if regulation is tied
+        type: boolean
+        default: false
+      penalties:
+        description: Enable a penalty shootout if the final score is tied
+        type: boolean
+        default: false
+      dry_run:
+        description: Validate and show the schedule only
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  run:
+    uses: ./.github/workflows/run-match-plan.yml
+    with:
+      dry_run: ${{ inputs.dry_run }}
+      retry_run_id: ${{ inputs.retry_run_id }}
