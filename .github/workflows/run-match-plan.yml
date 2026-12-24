@@ -98,7 +98,7 @@ jobs:
       - name: Install server build dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends build-essential cmake ninja-build bison flex libboost-system-dev zlib1g-dev
+          sudo apt-get install -y --no-install-recommends build-essential cmake ninja-build bison flex libfl-dev libboost-system-dev zlib1g-dev
       - name: Build rcssserver 19.0.0
         run: server/build.sh vendor/rcssserver "$RUNNER_TEMP/server-build"
       - name: Upload server runtime for match jobs

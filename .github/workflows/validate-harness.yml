@@ -14,6 +14,40 @@ jobs:
         with:
           persist-credentials: false
       - run: python3 -m unittest discover -s tests -v
+      - name: Download the published packages and verify launch contracts
+        run: |
+          python3 -m bintest check yushan2026 helios2026 titasdarobotica itandroids robocin easter fra-united oxsy nexusprime
+      - name: Inspect two public finals recordings without replaying them
+        run: |
+          mkdir -p "$RUNNER_TEMP/records"
+          root='https://raw.githubusercontent.com/rcsoccersim/RoboCup2026/b1e22ba4aedcb78e5c776024c9e68d57229954d2/logs/Finals'
+          for sequence in 202607050042-FRA-UNIted_1-vs-Oxsy_0 202607050025-FRA-UNIted_0_4-vs-NexusPrime_0_2; do
+            for kind in rcg rcl; do
+              curl --retry 2 -fLsS "$root/$sequence.$kind.gz" -o "$RUNNER_TEMP/records/$sequence.$kind.gz"
+            done
+          done
+          python3 - "$RUNNER_TEMP/records" <<'PY'
+          from pathlib import Path
+          import sys
+          from bintest.config import read_json, RULES
+          from bintest.records import inspect_rcg, inspect_rcl, log_lines, match_stats, parameter
+          from bintest.rules import with_options
+          d=Path(sys.argv[1])
+          base=read_json(RULES)
+          for rcg in sorted(d.glob("*.rcg.gz")):
+              rcl=d/(rcg.name.replace(".rcg.gz",".rcl.gz"))
+              terminal,scores,_=inspect_rcg(rcg)
+              print("PUBLIC SCOREBOARD",rcg.name,terminal,scores[-1])
+              cycle,names,goals,kicks=scores[-1]
+              _,events=inspect_rcl(rcl,*names)
+              opts=next((x for x in log_lines(rcg) if x.startswith("(server_param ")), "")
+              print("PUBLIC REFEREE LOG",events)
+              print("PUBLIC SERVER PARAMS",[(k,parameter(opts,k)) for k in ("nr_extra_halfs","nr_normal_halfs","half_time","simulator_step","penalty_shoot_outs")])
+              rule=with_options(base,any(event=="time_extended" for _,event in events),any(kicks))
+              row=match_stats(rcg,rcl,{"left":"l","right":"r","name_left":names[0],"name_right":names[1]},rule)
+              assert row["goals_left"]==goals[0] and row["goals_right"]==goals[1]
+              print("PUBLIC REPLAY VERIFIED", rcg.name, row["decided_by"], row["winner"], row["penalty_goals_left"], row["penalty_goals_right"])
+          PY
       - name: Validate GitHub workflow expressions and inputs
         run: go run github.com/rhysd/actionlint/cmd/actionlint@v1.7.11 -shellcheck= -pyflakes= .github/workflows/matches.yml .github/workflows/matches-advanced.yml .github/workflows/run-match-plan.yml
   server:
@@ -32,7 +66,7 @@ jobs:
       - name: Build the pinned server
         run: |
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends build-essential cmake ninja-build bison flex libboost-system-dev zlib1g-dev
+          sudo apt-get install -y --no-install-recommends build-essential cmake ninja-build bison flex libfl-dev libboost-system-dev zlib1g-dev
           server/build.sh vendor/rcssserver "$RUNNER_TEMP/server-build"
       - name: Read all four server profiles with empty rosters
         run: |
