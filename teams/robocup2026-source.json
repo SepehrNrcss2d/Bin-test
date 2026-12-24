@@ -1,0 +1,124 @@
+{
+  "archive": "https://github.com/rcsoccersim/RoboCup2026/releases/download/RoboCup2026/bins_final_20260705_0821.tar.gz",
+  "sha256": "a6b2d81f3cfae93d6296f2287302307c8ff6c0a2d1fd3b62e24c8ca544f45a03",
+  "ranking": "https://rcsoccersim.github.io/docs/competitions/RoboCup/RoboCup2026/FinalRanking/",
+  "upstream": "https://github.com/rcsoccersim/RoboCup2026",
+  "license": "https://creativecommons.org/licenses/by-nc/4.0/",
+  "release": "robocup2026-top9-binaries",
+  "teams": [
+    {
+      "rank": 1,
+      "id": "yushan2026",
+      "name": "YuShan2026",
+      "label": "YuShan2026",
+      "executables": [
+        "YuShan2026_Player",
+        "YuShan2026_Coach"
+      ],
+      "libraries": [
+        "data/lib"
+      ]
+    },
+    {
+      "rank": 2,
+      "id": "helios2026",
+      "name": "HELIOS2026",
+      "label": "HELIOS2026",
+      "executables": [
+        "helios_player",
+        "helios_coach"
+      ],
+      "libraries": [
+        "lib"
+      ]
+    },
+    {
+      "rank": 3,
+      "id": "titasdarobotica",
+      "name": "TitasDaRobotica",
+      "label": "Titas da Robotica",
+      "executables": [
+        "sample_player",
+        "sample_coach"
+      ],
+      "libraries": [
+        "lib"
+      ]
+    },
+    {
+      "rank": 4,
+      "id": "itandroids",
+      "name": "ITAndroids",
+      "label": "ITAndroids",
+      "executables": [
+        "sample_player",
+        "sample_coach"
+      ],
+      "libraries": [
+        "lib"
+      ]
+    },
+    {
+      "rank": 5,
+      "id": "robocin",
+      "name": "RoboCIn",
+      "label": "RoboCIn",
+      "executables": [
+        "robocin_player",
+        "robocin_coach"
+      ],
+      "libraries": [
+        "lib"
+      ]
+    },
+    {
+      "rank": 6,
+      "id": "easter",
+      "name": "Easter",
+      "label": "Easter",
+      "executables": [
+        "sample_player",
+        "sample_coach"
+      ],
+      "libraries": [
+        ".",
+        "lib"
+      ]
+    },
+    {
+      "rank": 7,
+      "id": "fra-united",
+      "name": "FRA-UNIted",
+      "label": "FRA-UNIted",
+      "executables": [
+        "agent/bin/FRA-UNIted_Agent",
+        "coach/bin/FRA-UNIted_Coach"
+      ],
+      "libraries": []
+    },
+    {
+      "rank": 8,
+      "id": "oxsy",
+      "name": "Oxsy",
+      "label": "Oxsy",
+      "executables": [
+        "bin/oxsyplayer",
+        "bin/oxsycoach"
+      ],
+      "libraries": []
+    },
+    {
+      "rank": 9,
+      "id": "nexusprime",
+      "name": "NexusPrime",
+      "label": "NexusPrime",
+      "executables": [
+        "sample_player",
+        "sample_coach"
+      ],
+      "libraries": [
+        "lib"
+      ]
+    }
+  ]
+}
