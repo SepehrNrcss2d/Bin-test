@@ -46,7 +46,7 @@ jobs:
                           else:
                               with tarfile.open(fileobj=stream, mode="r:*") as nested:
                                   audit(nested, name + "!")
-                  elif file.endswith(".sh") and member.size < 30000:
+                  elif (file.endswith(".sh") or file in ("start", "localStartAll", "startlocal", "Dockerfile")) and member.size < 30000:
                       scripts[label+name] = pack.extractfile(member).read().decode("utf-8","replace")
                   elif member.size and ("/bin/" in name or file.endswith(".so")):
                       details["sha256"] = hashlib.file_digest(pack.extractfile(member), "sha256").hexdigest()
@@ -59,7 +59,7 @@ jobs:
           PY
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
-          name: robocup2026-finals-index
+          name: robocup2026-finals-launchers
           path: ${{ runner.temp }}/audit/index.json
           retention-days: 7
           if-no-files-found: error
