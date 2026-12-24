@@ -1,0 +1,13 @@
+{
+  "version": "19.0.0",
+  "commit": "ce870013f2c6b31b9e93774abb2822c2f346c287",
+  "half_time": 300,
+  "nr_normal_halfs": 2,
+  "nr_extra_halfs": 0,
+  "penalty_shoot_outs": false,
+  "simulator_step": 100,
+  "game_log_version": 6,
+  "players_per_team": 11,
+  "startup_timeout": 75,
+  "match_timeout": 870
+}
