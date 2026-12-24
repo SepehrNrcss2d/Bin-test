@@ -1,4 +1,191 @@
 {
   "schema": 1,
-  "teams": {}
+  "teams": {
+    "yushan2026": {
+      "label": "YuShan2026",
+      "name": "YuShan2026",
+      "archive": {
+        "tag": "robocup2026-top9-binaries",
+        "asset": "yushan2026.tar.gz"
+      },
+      "sha256": "a486bc38837f509c32ae30babeabe7dfee278f7528084d1d0d20aee9244d6f9b",
+      "start": "yushan2026/bin/start",
+      "workdir": "yushan2026/bin",
+      "launcher": "robocup_player",
+      "args": [],
+      "release_confirmed": true,
+      "libraries": [
+        "yushan2026/bin/data/lib"
+      ],
+      "executables": [
+        "yushan2026/bin/YuShan2026_Player",
+        "yushan2026/bin/YuShan2026_Coach"
+      ]
+    },
+    "helios2026": {
+      "label": "HELIOS2026",
+      "name": "HELIOS2026",
+      "archive": {
+        "tag": "robocup2026-top9-binaries",
+        "asset": "helios2026.tar.gz"
+      },
+      "sha256": "fab5fe41ba1678f903ebe58a2bbe8c537ac6931778f80d0da3d60b7e44405459",
+      "start": "helios2026/bin/start",
+      "workdir": "helios2026/bin",
+      "launcher": "robocup_player",
+      "args": [],
+      "release_confirmed": true,
+      "libraries": [
+        "helios2026/bin/lib"
+      ],
+      "executables": [
+        "helios2026/bin/helios_player",
+        "helios2026/bin/helios_coach"
+      ]
+    },
+    "titasdarobotica": {
+      "label": "Titas da Robotica",
+      "name": "TitasDaRobotica",
+      "archive": {
+        "tag": "robocup2026-top9-binaries",
+        "asset": "titasdarobotica.tar.gz"
+      },
+      "sha256": "882311efa5113c7aa36461cc5f393fb9576f6fc5b5d031aada797724c5ca0a1a",
+      "start": "titasdarobotica/bin/start",
+      "workdir": "titasdarobotica/bin",
+      "launcher": "robocup_player",
+      "args": [],
+      "release_confirmed": true,
+      "libraries": [
+        "titasdarobotica/bin/lib"
+      ],
+      "executables": [
+        "titasdarobotica/bin/sample_player",
+        "titasdarobotica/bin/sample_coach"
+      ]
+    },
+    "itandroids": {
+      "label": "ITAndroids",
+      "name": "ITAndroids",
+      "archive": {
+        "tag": "robocup2026-top9-binaries",
+        "asset": "itandroids.tar.gz"
+      },
+      "sha256": "0a28adeab78055e8032efc18d6e21db100daf319586812d3da20f487b5ed2fbd",
+      "start": "itandroids/bin/start",
+      "workdir": "itandroids/bin",
+      "launcher": "robocup_player",
+      "args": [],
+      "release_confirmed": true,
+      "libraries": [
+        "itandroids/bin/lib"
+      ],
+      "executables": [
+        "itandroids/bin/sample_player",
+        "itandroids/bin/sample_coach"
+      ]
+    },
+    "robocin": {
+      "label": "RoboCIn",
+      "name": "RoboCIn",
+      "archive": {
+        "tag": "robocup2026-top9-binaries",
+        "asset": "robocin.tar.gz"
+      },
+      "sha256": "90467dc288cdaf979569045238bc86f5cbb2d7dc3eab49c31b56758a3199d5eb",
+      "start": "robocin/bin/start",
+      "workdir": "robocin/bin",
+      "launcher": "robocup_player",
+      "args": [],
+      "release_confirmed": true,
+      "libraries": [
+        "robocin/bin/lib"
+      ],
+      "executables": [
+        "robocin/bin/robocin_player",
+        "robocin/bin/robocin_coach"
+      ]
+    },
+    "easter": {
+      "label": "Easter",
+      "name": "Easter",
+      "archive": {
+        "tag": "robocup2026-top9-binaries",
+        "asset": "easter.tar.gz"
+      },
+      "sha256": "060534c86492207949ac72039c864b9bd0f8db2f775597122df0b66dc76bdec5",
+      "start": "easter/bin/start",
+      "workdir": "easter/bin",
+      "launcher": "robocup_player",
+      "args": [],
+      "release_confirmed": true,
+      "libraries": [
+        "easter/bin",
+        "easter/bin/lib"
+      ],
+      "executables": [
+        "easter/bin/sample_player",
+        "easter/bin/sample_coach"
+      ]
+    },
+    "fra-united": {
+      "label": "FRA-UNIted",
+      "name": "FRA-UNIted",
+      "archive": {
+        "tag": "robocup2026-top9-binaries",
+        "asset": "fra-united.tar.gz"
+      },
+      "sha256": "f7538c9c7f93751e130b1973bb76f9ef81eb4a6b1f9a7e5a35a8d0264bdbdc2b",
+      "start": "fra-united/bin/start",
+      "workdir": "fra-united/bin",
+      "launcher": "robocup_player",
+      "args": [],
+      "release_confirmed": true,
+      "libraries": [],
+      "executables": [
+        "fra-united/bin/agent/bin/FRA-UNIted_Agent",
+        "fra-united/bin/coach/bin/FRA-UNIted_Coach"
+      ]
+    },
+    "oxsy": {
+      "label": "Oxsy",
+      "name": "Oxsy",
+      "archive": {
+        "tag": "robocup2026-top9-binaries",
+        "asset": "oxsy.tar.gz"
+      },
+      "sha256": "e674ad9c14d0856fcf306d64e1fad2213703c5a70d5b65f011c260d59d0b1430",
+      "start": "oxsy/bin/start",
+      "workdir": "oxsy/bin",
+      "launcher": "robocup_player",
+      "args": [],
+      "release_confirmed": true,
+      "libraries": [],
+      "executables": [
+        "oxsy/bin/bin/oxsyplayer",
+        "oxsy/bin/bin/oxsycoach"
+      ]
+    },
+    "nexusprime": {
+      "label": "NexusPrime",
+      "name": "NexusPrime",
+      "archive": {
+        "tag": "robocup2026-top9-binaries",
+        "asset": "nexusprime.tar.gz"
+      },
+      "sha256": "ec1e885bbdc500b08bfac7be7a1e5b55345f906a792a6d2d82c885ecf22ab90b",
+      "start": "nexusprime/bin/start",
+      "workdir": "nexusprime/bin",
+      "launcher": "robocup_player",
+      "args": [],
+      "release_confirmed": true,
+      "libraries": [
+        "nexusprime/bin/lib"
+      ],
+      "executables": [
+        "nexusprime/bin/sample_player",
+        "nexusprime/bin/sample_coach"
+      ]
+    }
+  }
 }

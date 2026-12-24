@@ -5,9 +5,13 @@ Testing
 
 - [راهنمای فارسی اجرای مسابقه و افزودن تیم](docs/USAGE_FA.md)
 - [فهرست شناسه‌ها و بسته‌های مجاز](teams/catalog.json)
+- [باینری ۹ تیم برتر روبوکاپ ۲۰۲۶](https://github.com/SepehrNrcss2d/Bin-test/releases/tag/robocup2026-top9-binaries)
+- [فرم پیشرفته و حالت دوره‌ای](https://github.com/SepehrNrcss2d/Bin-test/actions/workflows/matches-advanced.yml)
 - [فرم اجرای دستی در GitHub Actions](https://github.com/SepehrNrcss2d/Bin-test/actions/workflows/matches.yml)
 
-این مخزن با دو نیمهٔ عادی و سرور ثابت ۱۹٫۰٫۰ شروع می‌کند. ابتدا دو شناسهٔ دارای بستهٔ عمومی را در فهرست ثبت کنید. فرم Actions برای مرور برنامهٔ بازی‌ها، پیش‌نمایش را به‌صورت پیش‌فرض فعال می‌کند.
+فرم فارسی یک تیم اصلی و حداکثر سه حریف می‌گیرد. تعداد پیش‌فرض پنج بازی مقابل هر حریف است. سرور ثابت ۱۹٫۰٫۰ ابتدا دو نیمهٔ عادی را برگزار می‌کند. وقت اضافه و پنالتی تعیین برنده دو گزینهٔ مستقل‌اند. پیش‌نمایش برنامه به‌صورت پیش‌فرض روشن است.
+
+بسته‌های رسمی برای ارزیابی غیرتجاری طبق CC BY-NC 4.0 و با ذکر منبع در دسترس‌اند. [مجموعهٔ رسمی لیگ](https://github.com/rcsoccersim/RoboCup2026) · [مجوز مجموعه](https://creativecommons.org/licenses/by-nc/4.0/)
 
 آزمون‌های زیرساخت با داده و پردازش‌های ساختگی اجرا می‌شوند.
 

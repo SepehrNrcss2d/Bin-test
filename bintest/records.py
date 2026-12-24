@@ -11,12 +11,13 @@ from pathlib import Path
 
 from .config import read_json, require, write_json
 from .protocol import BALL, FLOAT, PLAYER, POSITIONS, RED, connected
+from .rules import periods
 
 
-TEAM = re.compile(r"^\(team (\d+) ([^ ()]+) ([^ ()]+) (\d+) (\d+)\)$")
+TEAM = re.compile(r"^\(team (\d+) ([^ ()]+) ([^ ()]+) (\d+) (\d+)(?: (\d+) (\d+) (\d+) (\d+))?\)$")
 MODE = re.compile(r"^\(playmode (\d+) ([a-z0-9_]+)\)$")
 SHOW = re.compile(r"^\(show (\d+) ")
-REFEREE = re.compile(r"^\d+(?:,\d+)?\s+\(referee ([a-z0-9_]+)\)$")
+REFEREE = re.compile(r"^(\d+)(?:,\d+)?\s+\(referee ([a-z0-9_]+)\)$")
 CARD = re.compile(r"(yellow|red)_card_([lr])_(\d+)")
 FOUL = re.compile(r"(foul_(?:charge|push|multiple_attack|ballout)|back_pass|free_kick_fault|catch_fault|illegal_defense)_([lr])")
 COMMAND = re.compile(r"^\d+(?:,\d+)?\s+Recv ([A-Za-z0-9_+-]{1,15})_\d+: \((kick|tackle|catch|dash)\b")
@@ -60,7 +61,7 @@ def inspect_rcg(path):
     require(next(lines, "") in ("ULG4", "ULG5", "ULG6"), "Unsupported RCG header")
     mode = ""
     terminal = None
-    scoreboard = None
+    scores = []
     ball_size = None
     player_types = {}
     possession = Counter()
@@ -83,7 +84,9 @@ def inspect_rcg(path):
             if mode == "time_over":
                 terminal = mode_cycle
         elif row := TEAM.fullmatch(line):
-            scoreboard = (int(row[1]), row[2], row[3], int(row[4]), int(row[5]))
+            goals = (int(row[4]), int(row[5]))
+            kicks = tuple(int(value or 0) for value in row.groups()[5:])
+            scores.append((int(row[1]), (row[2], row[3]), goals, kicks))
         elif row := SHOW.match(line):
             cycle = int(row[1])
             require(cycle >= latest_show, "RCG cycles are out of order")
@@ -104,22 +107,22 @@ def inspect_rcg(path):
                                 missing_streak[key] += 1
                                 max_missing_streak[key] = max(max_missing_streak[key], missing_streak[key])
                     saw_roster = True
-    require(terminal is not None and latest_show >= terminal and scoreboard and scoreboard[0] >= terminal,
+    require(terminal is not None and latest_show >= terminal and scores and scores[-1][0] >= terminal,
             "The RCG is incomplete (missing full-time mode, final frame or scoreboard)")
     require(saw_roster, "The RCG has no live player state")
     require(max(max_missing_streak.values(), default=0) < 10, "A player was absent for 10 consecutive live frames")
-    return terminal, scoreboard[1:], possession
+    return terminal, scores, possession
 
 
 def inspect_rcl(path, left_name, right_name):
     stats = {"l": Counter(), "r": Counter()}
     team_to_side = {left_name: "l", right_name: "r"}
-    halftime = None
+    events = []
     for line in log_lines(path):
         if row := REFEREE.fullmatch(line):
-            event = row[1]
-            if event == "half_time":
-                halftime = int(re.match(r"\d+", line)[0])
+            cycle, event = int(row[1]), row[2]
+            if event in ("half_time", "time_extended", "penalty_winner_l", "penalty_winner_r", "penalty_draw"):
+                events.append((cycle, event))
             elif card := CARD.fullmatch(event):
                 stats[card[2]][card[1] + "_cards"] += 1
             elif foul := FOUL.fullmatch(event):
@@ -130,22 +133,71 @@ def inspect_rcl(path, left_name, right_name):
         elif row := COMMAND.match(line):
             if side := team_to_side.get(row[1]):
                 stats[side][row[2] + "_commands"] += 1
-    return stats, halftime
+    return stats, events
+
+
+def score_phases(terminal, scores, events, rule, match):
+    timeline = periods(rule)
+    _, names, goals, kicks = scores[-1]
+    require(names == (match["name_left"], match["name_right"]), "Unexpected final team names")
+    require(terminal >= timeline.normal_end, "Server stopped before the end of regulation")
+    halftime = next((cycle for cycle, event in events if event == "half_time"), None)
+    require(halftime is not None and timeline.normal_half <= halftime <= timeline.normal_half + 1,
+            "Missing expected halftime in the referee log")
+
+    extra_starts = [cycle for cycle, event in events if event == "time_extended"]
+    expected = timeline.starts[rule["nr_normal_halfs"]:]
+    overtime = bool(extra_starts)
+    normal_score = goals
+    if overtime:
+        require(expected and len(extra_starts) == len(expected)
+                and all(a <= b <= a+1 for a, b in zip(expected, extra_starts))
+                and terminal >= timeline.timed_end, "Unfinished or unexpected extra time")
+        before_extra = [score for cycle, _, score, _ in scores if cycle <= timeline.normal_end]
+        require(before_extra and before_extra[-1][0] == before_extra[-1][1],
+                "Missing tied regulation score before extra time")
+        normal_score = before_extra[-1]
+    elif expected and goals[0] == goals[1]:
+        require(False, "Tied match ended without the requested extra time")
+
+    pen_left, miss_left, pen_right, miss_right = kicks
+    shootout = any(kicks)
+    if shootout:
+        require(rule["penalty_shoot_outs"] and goals[0] == goals[1]
+                and terminal >= (timeline.timed_end if overtime else timeline.normal_end),
+                "Unexpected penalty shootout")
+    elif rule["penalty_shoot_outs"] and goals[0] == goals[1]:
+        require(False, "Tied match ended without the requested penalty shootout")
+    announce = next((event for _, event in reversed(events) if event.startswith("penalty_")), None)
+    decisive = (pen_left, pen_right) if shootout else goals
+    winner = (match["left"] if decisive[0] > decisive[1] else
+              match["right"] if decisive[1] > decisive[0] else None)
+    if announce:
+        announced = {"penalty_winner_l": match["left"], "penalty_winner_r": match["right"],
+                     "penalty_draw": None}[announce]
+        require(shootout and announced == winner, "Penalty scoreboard disagrees with referee")
+    overtime_score = tuple(goals[i] - normal_score[i] for i in range(2))
+    require(min(overtime_score) >= 0, "Invalid score progression")
+    return {
+        "end_cycle": terminal, "halftime_cycle": halftime,
+        "regulation_goals_left": normal_score[0], "regulation_goals_right": normal_score[1],
+        "extra_time_played": overtime,
+        "extra_time_goals_left": overtime_score[0], "extra_time_goals_right": overtime_score[1],
+        "penalties_played": shootout, "penalty_goals_left": pen_left, "penalty_goals_right": pen_right,
+        "penalty_misses_left": miss_left, "penalty_misses_right": miss_right,
+        "goals_left": goals[0], "goals_right": goals[1], "winner": winner,
+        "decided_by": ("draw" if winner is None else "penalties" if shootout
+                       else "extra_time" if overtime else "regulation"),
+    }
 
 
 def match_stats(rcg, rcl, match, rules):
-    terminal, (left_name, right_name, left_score, right_score), possession = inspect_rcg(rcg)
-    half_cycles = rules["half_time"] * 1000 // rules["simulator_step"]
-    require(terminal >= half_cycles * rules["nr_normal_halfs"], "Server stopped before the end of regulation")
-    require((left_name, right_name) == (match["name_left"], match["name_right"]), "Unexpected final team names")
-    stats, halftime = inspect_rcl(rcl, left_name, right_name)
-    require(halftime is not None and half_cycles <= halftime <= half_cycles+1,
-            "Missing expected halftime in the referee log")
+    terminal, scores, possession = inspect_rcg(rcg)
+    stats, events = inspect_rcl(rcl, *scores[-1][1])
+    score = score_phases(terminal, scores, events, rules, match)
     counted = sum(possession[k] for k in ("l", "r", "contested", "free"))
     result = {
-        "end_cycle": terminal, "halftime_cycle": halftime, "goals_left": left_score,
-        "goals_right": right_score, "winner": (match["left"] if left_score > right_score
-                                                else match["right"] if right_score > left_score else None),
+        **score,
         "sampled_play_on": counted, "missing_play_on": possession["missing"],
         "contested_frames": possession["contested"], "free_frames": possession["free"],
     }
@@ -180,10 +232,12 @@ def standings(rows, ids):
             item["conceded"] += conceded
             item["goal_difference"] += scored - conceded
             differences[row[side]].append(scored - conceded)
-            if scored > conceded:
+            winner = row.get("winner", row[side] if scored > conceded
+                             else row[opposite] if scored < conceded else None)
+            if winner == row[side]:
                 item["wins"] += 1
                 item["points"] += 3
-            elif scored == conceded:
+            elif winner is None:
                 item["draws"] += 1
                 item["points"] += 1
             else:
@@ -246,7 +300,9 @@ def aggregate(plan, incoming, destination):
         groups.append({"pair": pair, "team_a": a["team"], "team_b": b["team"],
                        "valid": a["played"], "failed": len(games)-a["played"],
                        "a_wins": a["wins"], "draws": a["draws"], "b_wins": b["wins"],
-                       "goals_a": a["scored"], "goals_b": b["scored"]})
+                       "goals_a": a["scored"], "goals_b": b["scored"],
+                       "extra_time_games": sum(bool(r.get("extra_time_played")) for r in games if r["status"] == "ok"),
+                       "shootouts": sum(bool(r.get("penalties_played")) for r in games if r["status"] == "ok")})
     write_json(destination / "pairings.json", groups)
     write_csv(destination / "pairings.csv", groups)
     report = ["# Bin-test results", "",
@@ -258,9 +314,9 @@ def aggregate(plan, incoming, destination):
                       "team", "played", "wins", "draws", "losses", "scored", "conceded",
                       "goal_difference", "points", "win_pct", "mean_goals", "goal_difference_stddev")] for r in stats]),
               "", "## Pairings", "",
-              *table(["A", "B", "Valid", "Failed", "A wins", "Draws", "B wins", "Goals A–B"], [
+              *table(["A", "B", "Valid", "Failed", "A wins", "Draws", "B wins", "Goals A–B", "Extra time", "Shootouts"], [
                   [r["team_a"], r["team_b"], r["valid"], r["failed"], r["a_wins"],
-                   r["draws"], r["b_wins"], f'{r["goals_a"]}–{r["goals_b"]}'] for r in groups]),
+                   r["draws"], r["b_wins"], f'{r["goals_a"]}–{r["goals_b"]}', r["extra_time_games"], r["shootouts"]] for r in groups]),
               "", "## Incomplete matches", ""]
     report.extend(f'- {r["id"]} ({r["left"]} vs {r["right"]}): {r["status"]}' for r in rows if r["status"] != "ok")
     if len(rows) == counts["ok"]:

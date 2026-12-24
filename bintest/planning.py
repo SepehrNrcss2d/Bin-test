@@ -4,6 +4,7 @@ import itertools
 from collections import defaultdict
 
 from .config import ConfigError, bounded_int, format_name, require
+from .rules import check_rules, with_options
 
 
 MAX_MATCHES = 1024
@@ -14,7 +15,7 @@ DEFAULTS = {
     "mode": "pair", "team_a": "", "team_b": "", "name_a": "", "name_b": "",
     "games": 2, "parallel": 4, "seed": 1200, "sync": True, "swap": True,
     "memory": "independent", "logs": "failed", "retries": 1, "retention": 7,
-    "seed_policy": "increment",
+    "seed_policy": "increment", "extra_time": False, "penalties": False,
 }
 
 
@@ -34,8 +35,38 @@ def resolve_teams(value, catalog, field):
     return ids
 
 
+def form_inputs(inputs, catalog):
+    if "main_team" not in inputs:
+        return inputs
+    aliases = {}
+    for key, spec in catalog.items():
+        label = spec.get("label", spec["name"])
+        require(label not in aliases or aliases[label] == key, "نام نمایشی دو تیم یکسان است.")
+        aliases[label] = key
+
+    def team_id(value):
+        require(isinstance(value, str), "شناسهٔ تیم باید متن باشد.")
+        if value in ("انتخاب تیم", "بدون حریف"):
+            return "none"
+        return aliases.get(value, value)
+
+    main = team_id(inputs["main_team"])
+    first = team_id(inputs.get("opponent_1", "none"))
+    require(main not in ("", "none"), "تیم اصلی را انتخاب کنید.")
+    require(first not in ("", "none"), "حریف ۱ را انتخاب کنید.")
+    opponents = [team_id(inputs.get(f"opponent_{n}", "none")) for n in (1, 2, 3)]
+    selected = [opponent for opponent in opponents if opponent not in ("", "none")]
+    require(main not in selected and len(set(selected)) == len(selected),
+            "تیم اصلی و حریفان باید شناسه‌های متفاوت داشته باشند.")
+    return {**inputs, "mode": "one-vs-all", "team_a": main,
+            "team_b": ",".join(selected), "games": inputs.get("games", 5)}
+
+
 def build_plan(inputs, catalog, rule):
-    options = {**DEFAULTS, **inputs}
+    options = {**DEFAULTS, **form_inputs(inputs, catalog)}
+    rule = with_options(rule, as_boolean(options["extra_time"], "extra_time"),
+                       as_boolean(options["penalties"], "penalties"))
+    retries = bounded_int(options["retries"], "retries", 0, 1)
     mode = options["mode"]
     require(mode in ("single", "pair", "one-vs-all", "round-robin", "compare"), "Unknown match mode")
     a = resolve_teams(options["team_a"], catalog, "team_a")
@@ -55,13 +86,19 @@ def build_plan(inputs, catalog, rule):
     for keys, label in ((a, options["name_a"]), (b, options["name_b"])):
         if label:
             require(len(keys) == 1, "An override requires exactly one ID in its team field")
-            names[keys[0]] = format_name(label)
+            key = keys[0]
+            require(catalog[key].get("launcher") != "robocup_player" or label == names[key],
+                    f"{key}: the official launcher uses the competition team name")
+            names[key] = format_name(label)
     games = 1 if mode == "single" else bounded_int(options["games"], "games", 1, MAX_MATCHES)
     require(len(pairs) * games <= MAX_MATCHES, f"A plan can have up to {MAX_MATCHES} matches")
     memory = options["memory"]
     require(memory in ("independent", "continuous"), "Unknown memory mode")
     if memory == "continuous":
-        require(games <= MAX_CONTINUOUS, f"Continuous groups permit {MAX_CONTINUOUS} games per pairing")
+        # Keep a pairing within one job, including the worst-case retries.
+        seconds = (rule["startup_timeout"] + rule["match_timeout"] + 30) * (retries + 1)
+        limit = min(MAX_CONTINUOUS, (345 * 60 - 180) // seconds)
+        require(games <= limit, f"Continuous groups permit {limit} games per pairing with these options")
         require(len(pairs) <= MATRIX_LIMIT, f"Continuous groups permit {MATRIX_LIMIT} pairings per run")
     logs = options["logs"]
     require(logs in ("all", "failed", "summary"), "Unknown log retention mode")
@@ -84,7 +121,7 @@ def build_plan(inputs, catalog, rule):
         "schema": 1, "mode": mode, "memory": memory, "logs": logs, "swap": swap,
         "type_seed_policy": seed_policy, "sync": as_boolean(options["sync"], "sync"),
         "parallel": bounded_int(options["parallel"], "parallel", 1, 20),
-        "retries": bounded_int(options["retries"], "retries", 0, 1),
+        "retries": retries,
         "retention": bounded_int(options["retention"], "retention", 1, 30),
         "rules": rule, "matches": matches, "pending": [m["id"] for m in matches],
         "teams": {key: catalog[key] for key in sorted(names)}, "carry": [],
@@ -92,8 +129,8 @@ def build_plan(inputs, catalog, rule):
 
 
 def plan_retry(previous, results, catalog, rule):
-    require(previous["schema"] == 1 and previous["rules"] == rule,
-            "The original plan used different server rules")
+    require(previous["schema"] == 1, "Unsupported prior plan schema")
+    check_rules(previous["rules"], rule)
     require(previous["memory"] == "independent",
             "Cross-run retry requires independent memory. Continuous runs retry in their original job.")
     require(all(catalog.get(k) == v for k, v in previous["teams"].items()),

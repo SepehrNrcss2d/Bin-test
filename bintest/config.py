@@ -78,12 +78,16 @@ def read_json(path):
 def validate_team(team_id, team):
     require(isinstance(team_id, str) and ID.fullmatch(team_id), "Invalid catalog ID")
     required = {"name", "archive", "sha256", "start", "release_confirmed"}
-    optional = {"workdir", "args", "launcher", "libraries", "executables"}
+    optional = {"workdir", "args", "launcher", "libraries", "executables", "label"}
     require(isinstance(team, dict) and required <= team.keys() <= required | optional,
             f"{team_id}: missing or unknown catalog fields")
     require(team["release_confirmed"] is True,
             f"{team_id}: publishing permission must be confirmed by the catalog maintainer")
     format_name(team["name"])
+    if "label" in team:
+        label = team["label"]
+        require(isinstance(label, str) and re.fullmatch(r"[A-Za-z0-9_+-][A-Za-z0-9 _+-]{0,62}", label)
+                and label == label.strip() and label != "none", f"{team_id}: invalid display label")
     require(isinstance(team["sha256"], str) and SHA256.fullmatch(team["sha256"]),
             f"{team_id}: expected lowercase SHA-256")
     archive = team["archive"]
@@ -101,13 +105,16 @@ def validate_team(team_id, team):
     require(filename.lower().endswith(ARCHIVE_SUFFIXES), f"{team_id}: unsupported package format")
     relative_path(team["start"])
     relative_path(team.get("workdir", "."), dot=True)
-    require(team.get("launcher", "bash") in ("bash", "sh", "exec"), f"{team_id}: invalid launcher")
+    launcher = team.get("launcher", "bash")
+    require(launcher in ("bash", "sh", "exec", "robocup_player"), f"{team_id}: invalid launcher")
     for field in ("libraries", "executables"):
         values = team.get(field, [])
         require(isinstance(values, list) and len(values) <= 24, f"{team_id}: invalid {field}")
         for value in values:
             relative_path(value, dot=field == "libraries")
-    args = team.get("args", ["-h", "{host}", "-p", "{port}", "-t", "{name}"])
+    default_args = [] if launcher == "robocup_player" else ["-h", "{host}", "-p", "{port}", "-t", "{name}"]
+    args = team.get("args", default_args)
+    require(launcher != "robocup_player" or args == [], f"{team_id}: use the official three-argument launcher")
     require(isinstance(args, list) and len(args) <= 64, f"{team_id}: invalid arguments")
     for arg in args:
         require(isinstance(arg, str) and len(arg) <= 256
@@ -115,7 +122,7 @@ def validate_team(team_id, team):
         for _, name, spec, convert in Formatter().parse(arg):
             require(name is None or (name in FIELDS and not spec and convert is None),
                     f"{team_id}: unsupported argument placeholder")
-    return {**team, "args": args, "launcher": team.get("launcher", "bash"),
+    return {**team, "args": args, "launcher": launcher,
             "libraries": team.get("libraries", []), "executables": team.get("executables", []),
             "workdir": team.get("workdir", ".")}
 

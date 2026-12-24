@@ -13,6 +13,7 @@ from .config import ConfigError, ROOT, RULES, load_catalog, read_json, require, 
 from .planning import batches, build_plan, plan_retry
 from .records import aggregate
 from .runner import run_batch
+from .rules import check_rules
 
 
 CATALOG = ROOT / "teams/catalog.json"
@@ -46,7 +47,7 @@ def add_team(args):
     spec = validate_team(args.id, {
         "archive": source, "sha256": hash_value, "name": args.name, "start": args.start,
         "workdir": args.workdir, "launcher": args.launcher, "args": args.arg if args.arg is not None
-        else ["-h", "{host}", "-p", "{port}", "-t", "{name}"],
+        else [] if args.launcher == "robocup_player" else ["-h", "{host}", "-p", "{port}", "-t", "{name}"],
         "libraries": args.library, "executables": args.executable, "release_confirmed": args.confirm,
     })
     with TemporaryDirectory(prefix="bintest-register-") as work:
@@ -89,7 +90,7 @@ def main():
     register.add_argument("--tag")
     register.add_argument("--asset")
     register.add_argument("--workdir", default=".")
-    register.add_argument("--launcher", choices=["bash", "sh", "exec"], default="bash")
+    register.add_argument("--launcher", choices=["bash", "sh", "exec", "robocup_player"], default="bash")
     register.add_argument("--arg", action="append")
     register.add_argument("--library", action="append", default=[])
     register.add_argument("--executable", action="append", default=[])
@@ -102,7 +103,7 @@ def main():
         require(server.is_file() and os.access(server, os.X_OK), "Expected an executable rcssserver")
         recipe = read_json(args.plan)
         require(args.batch in batches(recipe), "Unknown batch ID")
-        require(recipe["rules"] == read_json(RULES), "Plan server rules differ from this checkout")
+        check_rules(recipe["rules"], read_json(RULES))
         run_batch(server, recipe, args.batch, ROOT, args.output)
     elif args.action == "report":
         invalid = aggregate(read_json(args.plan), args.incoming, args.output)
