@@ -1,0 +1,65 @@
+name: Audit RoboCup 2026 packages
+"on":
+  push:
+    branches: [audit/robocup2026-binaries]
+    paths: [.github/workflows/audit-binaries.yml]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  audit:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - name: Verify the official finals archive and inspect package metadata
+        run: |
+          set -euo pipefail
+          archive="$RUNNER_TEMP/robocup2026-final.tar.gz"
+          curl --fail --location --retry 3 --max-time 300 --output "$archive" 'https://github.com/rcsoccersim/RoboCup2026/releases/download/RoboCup2026/bins_final_20260705_0821.tar.gz'
+          printf '%s  %s\n' a6b2d81f3cfae93d6296f2287302307c8ff6c0a2d1fd3b62e24c8ca544f45a03 "$archive" | sha256sum --check
+          mkdir -p "$RUNNER_TEMP/audit"
+          python3 - "$archive" "$RUNNER_TEMP/audit/index.json" <<'PY'
+          import hashlib, io, json, pathlib, sys, tarfile, zipfile
+          index = {}
+          scripts = {}
+          def audit(pack, label, top=False):
+              for member in pack:
+                  name = member.name
+                  details = {"size": member.size, "mode": oct(member.mode), "kind": member.type.decode("ascii", "replace")}
+                  index[label + name] = details
+                  if not member.isfile():
+                      if member.issym() or member.islnk():
+                          details["link"] = member.linkname
+                      continue
+                  file = pathlib.PurePosixPath(name).name
+                  if top and file.endswith((".tar.gz", ".tgz", ".tar.xz", ".zip")):
+                      raw = pack.extractfile(member).read()
+                      details["sha256"] = hashlib.sha256(raw).hexdigest()
+                      print("PACKAGE", name, details["size"], details["sha256"])
+                      with io.BytesIO(raw) as stream:
+                          if file.endswith(".zip"):
+                              with zipfile.ZipFile(stream) as z:
+                                  for zinfo in z.infolist():
+                                      index[name + "!" + zinfo.filename] = {"size": zinfo.file_size}
+                                      if zinfo.filename.endswith(".sh") and zinfo.file_size < 30000:
+                                          scripts[name + "!" + zinfo.filename] = z.read(zinfo).decode("utf-8","replace")
+                          else:
+                              with tarfile.open(fileobj=stream, mode="r:*") as nested:
+                                  audit(nested, name + "!")
+                  elif file.endswith(".sh") and member.size < 30000:
+                      scripts[label+name] = pack.extractfile(member).read().decode("utf-8","replace")
+                  elif member.size and ("/bin/" in name or file.endswith(".so")):
+                      details["sha256"] = hashlib.file_digest(pack.extractfile(member), "sha256").hexdigest()
+          with tarfile.open(sys.argv[1]) as archive:
+              audit(archive, "", True)
+          pathlib.Path(sys.argv[2]).write_text(json.dumps({"index":index,"scripts":scripts}, indent=2))
+          print("ROOTS", sorted(dict.fromkeys(k.removeprefix("./").split("/")[0] for k in index)))
+          for key in scripts:
+              print("LAUNCHER", key)
+          PY
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: robocup2026-finals-index
+          path: ${{ runner.temp }}/audit/index.json
+          retention-days: 7
+          if-no-files-found: error
