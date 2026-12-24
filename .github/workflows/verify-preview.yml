@@ -1,0 +1,26 @@
+name: Verify the manual match preview
+"on":
+  push:
+    branches: [audit/robocup2026-binaries]
+    paths: [.github/workflows/verify-preview.yml]
+permissions:
+  actions: write
+  contents: read
+jobs:
+  dispatch:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    env:
+      GH_TOKEN: ${{ github.token }}
+      EXPECTED_MAIN: 7717b827f7d22af86f21473a692f4c85e9eca172
+    steps:
+      - name: Send a preview request to the verified workflow
+        run: |
+          set -euo pipefail
+          main_sha="$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq .object.sha)"
+          test "$main_sha" = "$EXPECTED_MAIN"
+          gh workflow run matches.yml --repo "$GITHUB_REPOSITORY" --ref main \
+            -f main_team=YuShan2026 -f opponent_1=HELIOS2026 \
+            -f 'opponent_2=Titas da Robotica' -f opponent_3=Easter \
+            -f games=5 -f extra_time=true -f penalties=true \
+            -f swap=true -f sync=true -f dry_run=true
