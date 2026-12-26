@@ -11,11 +11,14 @@ MAX_MATCHES = 1024
 MATRIX_LIMIT = 256
 MAX_CONTINUOUS = 10
 MAX_SEED = 2_147_483_647
+# Both attempts in 51876309861/m0003 lack done for all FRA clients.
+# A replacement archive must be assessed separately.
+FRA_NO_DONE = "f7538c9c7f93751e130b1973bb76f9ef81eb4a6b1f9a7e5a35a8d0264bdbdc2b"
 DEFAULTS = {
     "mode": "pair", "team_a": "", "team_b": "", "name_a": "", "name_b": "",
-    "games": 2, "parallel": 4, "seed": 1200, "sync": True, "swap": True,
+    "games": 2, "parallel": 4, "seed": 1200, "sync": False, "swap": True,
     "memory": "independent", "logs": "failed", "retries": 1, "retention": 7,
-    "seed_policy": "increment", "extra_time": False, "penalties": False,
+    "seed_policy": "server", "extra_time": False, "penalties": False,
 }
 
 
@@ -64,6 +67,9 @@ def form_inputs(inputs, catalog):
 
 def build_plan(inputs, catalog, rule):
     options = {**DEFAULTS, **form_inputs(inputs, catalog)}
+    if "seed" in inputs and "seed_policy" not in inputs:
+        # Preserve the meaning of older CLI calls that supplied a starting seed.
+        options["seed_policy"] = "increment"
     rule = with_options(rule, as_boolean(options["extra_time"], "extra_time"),
                        as_boolean(options["penalties"], "penalties"))
     retries = bounded_int(options["retries"], "retries", 0, 1)
@@ -83,6 +89,9 @@ def build_plan(inputs, catalog, rule):
             require(len(a) == 1, "Choose one ID in team_a")
         pairs = list(itertools.product(a, b))
     names = {key: catalog[key]["name"] for key in set(a + b)}
+    sync = as_boolean(options["sync"], "sync")
+    require(not (sync and any(catalog[key].get("sha256") == FRA_NO_DONE for key in names)),
+            "نسخهٔ فعلی FRA-UNIted پیام done نمی‌فرستد. تیک اجرای همگام را بردارید.")
     for keys, label in ((a, options["name_a"]), (b, options["name_b"])):
         if label:
             require(len(keys) == 1, "An override requires exactly one ID in its team field")
@@ -104,8 +113,8 @@ def build_plan(inputs, catalog, rule):
     require(logs in ("all", "failed", "summary"), "Unknown log retention mode")
     seed = bounded_int(options["seed"], "seed", 0, MAX_SEED)
     seed_policy = options["seed_policy"]
-    require(seed_policy in ("fixed", "increment"), "Unknown seed policy")
-    require(seed_policy == "fixed" or seed + games - 1 <= MAX_SEED, "Seed sequence exceeds int32")
+    require(seed_policy in ("server", "fixed", "increment"), "Unknown seed policy")
+    require(seed_policy != "increment" or seed + games - 1 <= MAX_SEED, "Seed sequence exceeds int32")
     swap = as_boolean(options["swap"], "swap")
     matches = []
     for pair_index, (first, second) in enumerate(pairs, 1):
@@ -115,11 +124,11 @@ def build_plan(inputs, catalog, rule):
             matches.append({
                 "id": f"m{len(matches)+1:04d}", "pair": f"p{pair_index:04d}", "game": game_idx+1,
                 "left": left, "right": right, "name_left": names[left], "name_right": names[right],
-                "seed": seed + game_idx if seed_policy == "increment" else seed,
+                "seed": {"server": None, "increment": seed + game_idx, "fixed": seed}[seed_policy],
             })
     return {
         "schema": 1, "mode": mode, "memory": memory, "logs": logs, "swap": swap,
-        "type_seed_policy": seed_policy, "sync": as_boolean(options["sync"], "sync"),
+        "type_seed_policy": seed_policy, "sync": sync,
         "parallel": bounded_int(options["parallel"], "parallel", 1, 20),
         "retries": retries,
         "retention": bounded_int(options["retention"], "retention", 1, 30),
@@ -130,6 +139,8 @@ def build_plan(inputs, catalog, rule):
 
 def plan_retry(previous, results, catalog, rule):
     require(previous["schema"] == 1, "Unsupported prior plan schema")
+    require("timing" in previous["rules"] or "timing" not in rule,
+            "زمان‌بندی اجرای قبلی متفاوت است. برای جلوگیری از ترکیب نتایج، یک برنامهٔ تازه بسازید.")
     check_rules(previous["rules"], rule)
     require(previous["memory"] == "independent",
             "Cross-run retry requires independent memory. Continuous runs retry in their original job.")

@@ -8,6 +8,20 @@
   "simulator_step": 100,
   "game_log_version": 6,
   "players_per_team": 11,
-  "startup_timeout": 75,
+  "timing": {
+    "auto_mode": true,
+    "connect_wait": 5000,
+    "kick_off_wait": 100,
+    "game_over_wait": 100,
+    "recv_step": 10,
+    "send_step": 150,
+    "send_vi_step": 100,
+    "sense_body_step": 100,
+    "slow_down_factor": 1,
+    "synch_offset": 60,
+    "synch_see_offset": 0,
+    "synch_micro_sleep": 1
+  },
+  "startup_timeout": 100,
   "match_timeout": 870
 }

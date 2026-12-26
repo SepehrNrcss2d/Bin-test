@@ -11,7 +11,7 @@ from pathlib import Path
 
 from .config import read_json, require, write_json
 from .protocol import BALL, FLOAT, PLAYER, POSITIONS, RED, connected
-from .rules import periods
+from .rules import periods, profile_label
 
 
 TEAM = re.compile(r"^\(team (\d+) ([^ ()]+) ([^ ()]+) (\d+) (\d+)(?: (\d+) (\d+) (\d+) (\d+))?\)$")
@@ -30,6 +30,7 @@ STATUS_FA = {
     "match_timeout": "مسابقه در مهلت تعیین‌شده پایان نیافت",
     "stalled": "چرخهٔ بازی متوقف شد",
     "server_exit": "فرایند سرور متوقف شد",
+    "sync_timeout": "سرور منتظر پیام done ماند. اجرای همگام را خاموش کنید.",
     "team_exit": "فرایند تیم متوقف شد",
     "invalid": "اعتبارسنجی مسابقه ناموفق بود",
 }
@@ -38,6 +39,18 @@ DETAIL_FA = {
     "has unresolved dependencies": "کتابخانهٔ لازم برای اجرای تیم پیدا نشد",
     "Invalid launcher or working directory": "راه‌انداز تیم یا پوشهٔ اجرای آن پیدا نشد",
     "Unexpected server version": "نسخهٔ سرور با تنظیمات مسابقه مطابقت ندارد",
+    "RCG setting mismatch": "پارامتر واقعی سرور در لاگ با تنظیمات انتخابی تطبیق ندارد",
+    "Missing online coach": "مربی تیم تا پیش از شروع بازی وصل نشد",
+    "Unexpected player seed": "بذر نوع بازیکن با تنظیم انتخابی یا بذر سرور یکسان نیست",
+    "Incomplete RCG cycle": "توالی چرخه‌های بازی با دوره‌های مسابقه مطابقت ندارد",
+    "Missing kick_off_": "شروع یکی از دوره‌ها در لاگ داور ثبت نشده است",
+    "Missing time_": "اعلان پایان بازی در لاگ داور کامل نیست",
+    "Missing or duplicate referee goal": "توالی اعلام گل‌ها در لاگ داور نامعتبر است",
+    "Missing player registration": "ثبت یکی از بازیکنان در لاگ داور پیدا نشد",
+    "No live messages": "بازیکن ثبت شده اما هنگام بازی هیچ پیامی نفرستاده است",
+    "Player silent": "حداقل یک بازیکن برای ۱۰۰ چرخهٔ متوالی پیامی نفرستاد",
+    "Missing RCG cycles": "بخشی از چرخه‌های بازی در لاگ وجود ندارد",
+    "Goals disagree": "تابلوی نهایی و گل‌های اعلام‌شدهٔ داور اختلاف دارند",
     "Early time_over": "سرور پیش از پایان وقت قانونی بازی را متوقف کرد",
     "Unexpected final team names": "نام تیم‌های ثبت‌شده با برنامهٔ مسابقه مطابقت ندارد",
     "The RCG is incomplete": "لاگ بازی فاقد پایان مسابقه یا تابلوی نهایی است",
@@ -81,9 +94,12 @@ def log_lines(path):
             yield line.rstrip("\r\n")
 
 
-def inspect_rcg(path):
+def inspect_rcg(path, audit=None):
     lines = iter(log_lines(path))
-    require(next(lines, "") in ("ULG4", "ULG5", "ULG6"), "Unsupported RCG header")
+    header = next(lines, "")
+    require(header in ("ULG4", "ULG5", "ULG6"), "Unsupported RCG header")
+    if audit:
+        require(header == "ULG6", "Expected a ULG6 recording")
     mode = ""
     terminal = None
     scores = []
@@ -99,6 +115,10 @@ def inspect_rcg(path):
     for line in lines:
         if line.startswith("(server_param "):
             ball_size = parameter(line, "ball_size")
+            if audit:
+                audit.header("server_param", line)
+        elif line.startswith("(player_param ") and audit:
+            audit.header("player_param", line)
         elif line.startswith("(player_type "):
             fields = [parameter(line, k) for k in ("id", "player_size", "kickable_margin")]
             if all(x is not None and math.isfinite(x) and x >= 0 for x in fields):
@@ -116,11 +136,14 @@ def inspect_rcg(path):
             cycle = int(row[1])
             require(cycle >= latest_show, "RCG cycles are out of order")
             latest_show = cycle
+            players = {(side, int(number)): int(flags, 16)
+                       for side, number, _, flags in PLAYER.findall(line)}
+            if audit:
+                require(len(players) == 22, f"Incomplete RCG roster at {cycle}")
+                audit.frame(cycle, players)
             if mode == "play_on" and cycle > latest_possession:
                 latest_possession = cycle
                 possession[sample_possession(line, ball_size, player_types)] += 1
-                players = {(side, int(number)): int(flags, 16)
-                           for side, number, _, flags in PLAYER.findall(line)}
                 if players:
                     removed.update(k for k, state in players.items() if state & RED)
                     for side in ("l", "r"):
@@ -139,13 +162,15 @@ def inspect_rcg(path):
     return terminal, scores, possession
 
 
-def inspect_rcl(path, left_name, right_name):
+def inspect_rcl(path, left_name, right_name, audit=None):
     stats = {"l": Counter(), "r": Counter()}
     team_to_side = {left_name: "l", right_name: "r"}
     events = []
     for line in log_lines(path):
         if row := REFEREE.fullmatch(line):
             cycle, event = int(row[1]), row[2]
+            if audit:
+                audit.referee(cycle, event)
             if event in ("half_time", "time_extended", "penalty_winner_l", "penalty_winner_r", "penalty_draw"):
                 events.append((cycle, event))
             elif card := CARD.fullmatch(event):
@@ -155,8 +180,10 @@ def inspect_rcl(path, left_name, right_name):
                     stats[foul[2]]["fouls_called"] += 1
                 else:
                     stats[foul[2]]["other_violations"] += 1
-        elif row := COMMAND.match(line):
-            if side := team_to_side.get(row[1]):
+        else:
+            if audit:
+                audit.client(line)
+            if (row := COMMAND.match(line)) and (side := team_to_side.get(row[1])):
                 stats[side][row[2] + "_commands"] += 1
     return stats, events
 
@@ -216,9 +243,9 @@ def score_phases(terminal, scores, events, rule, match):
     }
 
 
-def match_stats(rcg, rcl, match, rules):
-    terminal, scores, possession = inspect_rcg(rcg)
-    stats, events = inspect_rcl(rcl, *scores[-1][1])
+def match_stats(rcg, rcl, match, rules, *, audit=None):
+    terminal, scores, possession = inspect_rcg(rcg, audit)
+    stats, events = inspect_rcl(rcl, *scores[-1][1], audit=audit)
     score = score_phases(terminal, scores, events, rules, match)
     counted = sum(possession[k] for k in ("l", "r", "contested", "free"))
     result = {
@@ -226,6 +253,8 @@ def match_stats(rcg, rcl, match, rules):
         "sampled_play_on": counted, "missing_play_on": possession["missing"],
         "contested_frames": possession["contested"], "free_frames": possession["free"],
     }
+    if audit:
+        result.update(audit.finish(score, scores))
     for side, label in (("l", "left"), ("r", "right")):
         result[f"possession_{label}_pct"] = round(100 * possession[side] / counted, 2) if counted else None
         for key in ("yellow_cards", "red_cards", "fouls_called", "other_violations",
@@ -340,13 +369,36 @@ def match_display(plan, row, primary):
 
 
 def markdown_report(plan, games_by_pair, groups, rows, stats, counts):
+    clock = "همگام آزمایشی" if plan["sync"] else "زمان واقعی"
     report = [
         "# نتایج مسابقات روبوکاپ", "",
+        f"**{profile_label(plan)}** · {clock} · سرور {plan['rules']['version']}", "",
         f'**مسابقات معتبر {counts["ok"]} از {len(rows)}** · '
         f'مسابقات نامعتبر یا بدون نتیجه {len(rows)-counts["ok"]}', "",
         "در هر جدول، گل‌های تیم اول پیش از گل‌های حریف آمده‌اند. "
         "ستون پایان وقت اضافه مجموع گل‌ها تا پایان آن دوره را نشان می‌دهد. ضربات پنالتی جدا شمرده می‌شوند.", "",
     ]
+    verified = [r for r in rows if r["status"] == "ok" and r.get("verified_parameters")]
+    if verified:
+        report.extend([
+            f"تطبیق تنظیمات، حضور بازیکنان و نتیجه با لاگ بازی و داور برای {len(verified)} مسابقه انجام شد.",
+            "",
+        ])
+        seeds = [r["physics_seed"] for r in verified if r.get("physics_seed") is not None]
+        if len(set(seeds)) < len(seeds):
+            report.extend(["برخی مسابقات بذر فیزیک مشترک دارند. هنگام مقایسه، ستون `physics_seed` را ببینید.", ""])
+        if any(not r.get("sampled_play_on") for r in verified):
+            report.extend(["برای برخی بازی‌ها نمونهٔ قابل استفاده برای برآورد مالکیت وجود ندارد.", ""])
+        warnings = Counter()
+        for row in verified:
+            for side in ("left", "right"):
+                if row.get(f"model_warnings_{side}"):
+                    warnings[row[side]] += 1
+        for key, count in warnings.items():
+            report.extend([f"{team_title(plan, key)} در {count} مسابقه هشدار باز نشدن فایل مدل داده است. "
+                           "اثر آن بر بازی مشخص نیست. برای بررسی پیام اصلی از `logs=all` استفاده کنید.", ""])
+        if any(r.get("type_warnings") for r in verified):
+            report.extend(["سرور برخی درخواست‌های تغییر نوع بازیکن را نپذیرفت. ستون `type_warnings` را ببینید.", ""])
     for group in groups:
         games = games_by_pair[group["pair"]]
         first, opponent = games[0]["left"], games[0]["right"]

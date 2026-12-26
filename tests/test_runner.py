@@ -19,6 +19,7 @@ class OfflineRunner(unittest.TestCase):
         self.server = self.root / "stub-server"
         shutil.copyfile(fixtures / "fake_server.py", self.server)
         self.server.chmod(0o755)
+        shutil.copyfile(RULES.with_name("rc26-reference.json"), self.root / "rc26-reference.json")
         self.catalog = {}
         for key in ("alpha", "beta"):
             package = self.root / f"teams/packages/{key}.zip"
@@ -47,6 +48,12 @@ class OfflineRunner(unittest.TestCase):
         self.assertEqual([r["status"] for r in second["attempts"]], ["team_exit", "ok"])
         self.assertEqual([first["winner"], second["winner"]], ["alpha", "beta"])
         self.assertEqual(first["physics_seed"], 9876)
+        self.assertEqual(first["player_seed"], 9876)
+        self.assertEqual(first["registered_players"], 22)
+        self.assertEqual(first["verified_parameters"], 209)
+        self.assertEqual(first["missing_play_on"], 0)
+        self.assertTrue(first["auto_mode"])
+        self.assertFalse(first["synch_mode"])
         self.assertEqual(first["halftime_cycle"], 3000)
         self.assertEqual(first["end_cycle"], 6000)
         self.assertEqual(first["fouls_called_right"], 1)
@@ -58,6 +65,7 @@ class OfflineRunner(unittest.TestCase):
         self.assertTrue((output / "m0002/attempt-2/match.rcg.gz").is_file())
         report = self.root / "report"
         self.assertEqual(aggregate(plan, self.root/"incoming", report), 0)
+        self.assertIn("بذر فیزیک مشترک", (report / "report.md").read_text())
         self.assertEqual({row["points"] for row in read_json(report/"standings.json")}, {3})
 
     def test_missing_results_do_not_count_as_draws(self):
