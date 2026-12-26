@@ -1,4 +1,4 @@
-name: Bin-test match runner
+name: اجرا و گزارش مسابقات روبوکاپ
 
 "on":
   workflow_call:
@@ -15,6 +15,7 @@ permissions:
 
 jobs:
   plan:
+    name: برنامه‌ریزی مسابقات
     if: github.ref_name == github.event.repository.default_branch && github.ref_type == 'branch'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
@@ -30,14 +31,14 @@ jobs:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           persist-credentials: false
-      - name: Validate retry run ID
+      - name: بررسی شناسهٔ اجرای قبلی
         if: inputs.retry_run_id != ''
         env:
           RETRY_RUN_ID: ${{ inputs.retry_run_id }}
         run: |
           [[ "$RETRY_RUN_ID" =~ ^[1-9][0-9]{0,19}$ ]]
           [[ "$RETRY_RUN_ID" != "$GITHUB_RUN_ID" ]]
-      - name: Download the previous results
+      - name: دریافت نتایج اجرای قبلی
         if: inputs.retry_run_id != ''
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
         with:
@@ -45,7 +46,7 @@ jobs:
           path: prior
           github-token: ${{ github.token }}
           run-id: ${{ inputs.retry_run_id }}
-      - name: Validate catalog and plan pairings
+      - name: بررسی تیم‌ها و ساخت برنامهٔ مسابقات
         id: plan
         env:
           RETRY_RUN_ID: ${{ inputs.retry_run_id }}
@@ -57,21 +58,24 @@ jobs:
           fi
           python3 - <<'PY' >>"$GITHUB_STEP_SUMMARY"
           import json
+          from bintest.records import table, team_title
+
           with open("plan/plan.json") as source:
               plan = json.load(source)
-          print("## Match schedule")
-          print(f'{len(plan["pending"])} pending matches using {plan["memory"]} memory.')
-          print("Extra time:", "enabled" if plan["rules"]["nr_extra_halfs"] else "disabled")
-          print("Penalty shootout:", "enabled" if plan["rules"]["penalty_shoot_outs"] else "disabled")
+          memory = "پیوسته" if plan["memory"] == "continuous" else "مستقل"
+          extra = "روشن" if plan["rules"]["nr_extra_halfs"] else "خاموش"
+          penalties = "روشن" if plan["rules"]["penalty_shoot_outs"] else "خاموش"
+          print("## برنامهٔ مسابقات")
+          print(f'{len(plan["pending"])} مسابقه با حافظهٔ {memory}')
           print()
-          print("| Match | Left | Right | Type seed |")
-          print("|---|---|---|---:|")
+          print(f"وقت اضافه {extra} · ضربات پنالتی {penalties}")
+          print()
           pending = set(plan["pending"])
-          for match in plan["matches"]:
-              if match["id"] in pending:
-                  print('| {id} | {left} | {right} | {seed} |'.format(**match))
+          rows = [[m["id"], team_title(plan, m["left"]), team_title(plan, m["right"]), m["seed"]]
+                  for m in plan["matches"] if m["id"] in pending]
+          print("\n".join(table(["مسابقه", "تیم چپ", "تیم راست", "بذر نوع بازیکن"], rows)))
           PY
-      - name: Upload plan
+      - name: ذخیرهٔ برنامهٔ مسابقات
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: match-plan
@@ -81,6 +85,7 @@ jobs:
           overwrite: true
 
   server:
+    name: آماده‌سازی سرور
     if: ${{ !inputs.dry_run }}
     needs: plan
     runs-on: ubuntu-24.04
@@ -95,13 +100,13 @@ jobs:
           ref: ce870013f2c6b31b9e93774abb2822c2f346c287
           path: vendor/rcssserver
           persist-credentials: false
-      - name: Install server build dependencies
+      - name: نصب وابستگی‌های ساخت سرور
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends build-essential cmake ninja-build bison flex libfl-dev libboost-system-dev zlib1g-dev
-      - name: Build rcssserver 19.0.0
+      - name: ساخت سرور rcssserver 19.0.0
         run: server/build.sh vendor/rcssserver "$RUNNER_TEMP/server-build"
-      - name: Upload server runtime for match jobs
+      - name: ذخیرهٔ سرور برای مرحلهٔ اجرا
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: server-linux-x86_64
@@ -112,6 +117,7 @@ jobs:
           overwrite: true
 
   matches:
+    name: اجرای مسابقات (${{ matrix.batch }})
     needs: [plan, server]
     runs-on: ubuntu-24.04
     timeout-minutes: 345
@@ -131,7 +137,7 @@ jobs:
         with:
           name: server-linux-x86_64
           path: ${{ runner.temp }}/server-runtime
-      - name: Run planned games
+      - name: اجرای بازی‌های برنامه‌ریزی‌شده
         env:
           BATCH_ID: ${{ matrix.batch }}
         run: |
@@ -141,16 +147,16 @@ jobs:
             --plan "$RUNNER_TEMP/plan/plan.json" \
             --batch "$BATCH_ID" \
             --output "$RUNNER_TEMP/match-results"
-      - name: Upload structured results
+      - name: ذخیرهٔ نتایج هر بازی
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: batch-${{ matrix.batch }}
           path: ${{ runner.temp }}/match-results/result-m*.json
-          if-no-files-found: ignore
+          if-no-files-found: error
           overwrite: true
           retention-days: ${{ needs.plan.outputs.retention }}
-      - name: Upload retained simulation logs
+      - name: ذخیرهٔ لاگ‌های مسابقات
         if: always() && needs.plan.outputs.logs != 'summary'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
@@ -162,6 +168,7 @@ jobs:
           retention-days: ${{ needs.plan.outputs.retention }}
 
   report:
+    name: جمع‌بندی فارسی نتایج
     needs: [plan, server, matches]
     if: ${{ always() && !cancelled() && !inputs.dry_run && needs.plan.result == 'success' }}
     runs-on: ubuntu-24.04
@@ -174,17 +181,18 @@ jobs:
         with:
           name: match-plan
           path: plan
-      - name: Download batch data
+      - name: دریافت نتایج گروه‌های اجرایی
         continue-on-error: true
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
         with:
           pattern: batch-*
           path: incoming
-      - name: Report complete and incomplete matches
+          merge-multiple: false
+      - name: ساخت گزارش بازی‌های کامل و ناموفق
         id: report
         continue-on-error: true
         run: python3 -m bintest report --plan plan/plan.json --incoming incoming --output report --github-summary "$GITHUB_STEP_SUMMARY"
-      - name: Upload the combined report
+      - name: ذخیرهٔ گزارش نهایی
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: match-report
@@ -192,6 +200,8 @@ jobs:
           overwrite: true
           retention-days: ${{ needs.plan.outputs.retention }}
           if-no-files-found: error
-      - name: Mark incomplete runs
+      - name: اعلام وضعیت اجرا
         if: steps.report.outcome == 'failure' || needs.matches.result != 'success'
-        run: exit 1
+        run: |
+          echo '::error::اجرای مسابقات یا گردآوری نتایج کامل نشد. گزارش فارسی و لاگ مراحل را بررسی کنید.'
+          exit 1

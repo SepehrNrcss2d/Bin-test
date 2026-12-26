@@ -92,7 +92,7 @@ run-name: اجرای دستی مسابقات روبوکاپ
       dry_run:
         description: پیش‌نمایش بدون اجرای مسابقه
         type: boolean
-        default: true
+        default: false
 
 permissions:
   contents: read
@@ -100,6 +100,7 @@ permissions:
 
 jobs:
   run:
+    name: مسابقات دستی
     uses: ./.github/workflows/run-match-plan.yml
     with:
       dry_run: ${{ inputs.dry_run }}

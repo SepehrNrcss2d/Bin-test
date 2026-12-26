@@ -2,9 +2,10 @@ from pathlib import Path
 import tempfile
 import unittest
 
-from bintest.config import ConfigError, RULES, read_json
+from bintest.config import ConfigError, RULES, read_json, write_json
+from bintest.planning import build_plan
 from bintest.protocol import monitor_frame
-from bintest.records import match_stats
+from bintest.records import aggregate, match_stats
 
 
 class Records(unittest.TestCase):
@@ -73,3 +74,61 @@ class Records(unittest.TestCase):
         self.assertEqual(len(frame.roster), 22)
         self.assertEqual(frame.names, ("Alpha", "B_test"))
         self.assertIsNone(monitor_frame("(player_param (random_seed 1200))"))
+
+
+class ReportArtifactTests(unittest.TestCase):
+    def setUp(self):
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        self.root = Path(temp.name)
+        self.incoming = self.root / "incoming"
+        self.report = self.root / "report"
+        self.catalog = {key: {"name": key.title()} for key in ("alpha", "beta", "gamma")}
+        self.catalog["beta"]["label"] = "Beta FC"
+
+    def plan(self, **inputs):
+        return build_plan({"main_team": "beta", "opponent_1": "alpha", **inputs},
+                          self.catalog, read_json(RULES))
+
+    def save_result(self, match, directory, **values):
+        path = self.incoming / directory / f'result-{match["id"]}.json'
+        write_json(path, {**match, "status": "ok", **values})
+
+    def test_single_artifact_at_download_root_and_duplicate_detection(self):
+        plan = self.plan(games=1)
+        row = plan["matches"][0]
+        self.save_result(row, ".", goals_left=2, goals_right=0)
+
+        self.assertEqual(aggregate(plan, self.incoming, self.report), 0)
+        self.assertEqual(read_json(self.report / "counts.json"), {"ok": 1})
+        self.assertIn("برد در وقت قانونی · برنده Beta FC", (self.report / "report.md").read_text())
+
+        self.save_result(row, "batch-b001", goals_left=2, goals_right=0)
+        with self.assertRaisesRegex(ConfigError, "duplicate result"):
+            aggregate(plan, self.incoming, self.report)
+
+    def test_multiple_artifacts_phase_scores_and_missing_matches(self):
+        plan = self.plan(opponent_2="gamma", games=2, extra_time=True, penalties=True)
+        first, second, third, _ = plan["matches"]
+        self.save_result(first, "batch-b001", goals_left=2, goals_right=1,
+                         extra_time_played=True, regulation_goals_left=1, regulation_goals_right=1,
+                         winner="beta")
+        # The primary team is on the right in game 2.
+        self.save_result(second, "batch-b002", goals_left=1, goals_right=1,
+                         extra_time_played=True, regulation_goals_left=0, regulation_goals_right=0,
+                         penalties_played=True, penalty_goals_left=5, penalty_goals_right=3,
+                         winner="alpha")
+        self.save_result(third, "batch-b003", status="invalid",
+                         detail="The RCG is incomplete (missing full-time mode, final frame or scoreboard)")
+
+        self.assertEqual(aggregate(plan, self.incoming, self.report), 2)
+        report = (self.report / "report.md").read_text().replace("\u200e", "")
+        self.assertIn("## Beta FC مقابل Alpha", report)
+        self.assertIn("## Beta FC مقابل Gamma", report)
+        self.assertIn("| 1 | چپ | 1–1 | 2–1 | — | برد در وقت اضافه", report)
+        self.assertIn("| 2 | راست | 0–0 | 1–1 | 3–5 | باخت در ضربات پنالتی · برنده Alpha |", report)
+        self.assertIn("لاگ بازی فاقد پایان مسابقه یا تابلوی نهایی است", report)
+        self.assertIn("فایل نتیجه دریافت نشد", report)
+        primary = next(row for row in read_json(self.report / "standings.json") if row["team"] == "beta")
+        self.assertEqual((primary["played"], primary["scored"], primary["wins"], primary["draws"]),
+                         (2, 3, 1, 0))

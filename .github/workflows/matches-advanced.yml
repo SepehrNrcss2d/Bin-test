@@ -1,81 +1,81 @@
-name: Bin-test matches (advanced)
+name: اجرای پیشرفتهٔ مسابقات روبوکاپ
 
 "on":
   workflow_dispatch:
     inputs:
       mode:
-        description: Match format
+        description: قالب مسابقات
         type: choice
         options: [single, pair, one-vs-all, round-robin, compare]
         default: pair
       team_a:
-        description: Team A IDs from teams/catalog.json, comma-separated
+        description: شناسه‌های تیم اول از فهرست تیم‌ها، جداشده با کاما
         type: string
       team_b:
-        description: Team B IDs, comma-separated. Leave blank for round robin.
+        description: شناسه‌های حریفان، جداشده با کاما. برای دوره‌ای خالی بگذارید.
         type: string
       name_a:
-        description: Optional server name for one ID in Team A
+        description: نام اختیاری تیم اول روی سرور، برای یک شناسه
         type: string
       name_b:
-        description: Optional server name for one ID in Team B
+        description: نام اختیاری حریف روی سرور، برای یک شناسه
         type: string
       games:
-        description: Matches per pairing
+        description: تعداد مسابقه برای هر جفت
         type: number
         default: 2
       parallel:
-        description: Maximum concurrent match jobs
+        description: حداکثر گروه‌های اجرایی هم‌زمان
         type: number
         default: 4
       seed:
-        description: Initial player-type seed
+        description: بذر آغازین نوع بازیکن
         type: number
         default: 1200
       seed_policy:
-        description: Fixed seed or increment per game in each pairing
+        description: بذر ثابت یا افزایش بذر در هر بازی
         type: choice
         options: [fixed, increment]
         default: increment
       sync:
-        description: Synchronous server for compatible teams
+        description: اجرای همگام برای تیم‌های سازگار
         type: boolean
         default: true
       swap:
-        description: Alternate left and right sides
+        description: جابه‌جایی سمت چپ و راست تیم‌ها
         type: boolean
         default: true
       memory:
-        description: Opponent memory across matches in one pairing
+        description: حافظهٔ حریف بین بازی‌های یک جفت
         type: choice
         options: [independent, continuous]
         default: independent
       logs:
-        description: RCG, RCL and process logs to retain
+        description: نگهداری لاگ‌های RCG و RCL و خروجی برنامه‌ها
         type: choice
         options: [all, failed, summary]
         default: failed
       retries:
-        description: Additional attempt for a failed match (0 or 1)
+        description: تعداد تلاش دوباره برای بازی ناموفق (صفر یا یک)
         type: number
         default: 1
       retention:
-        description: Days to retain match artifacts (1–30)
+        description: مدت نگهداری خروجی‌ها به روز (۱ تا ۳۰)
         type: number
         default: 7
       retry_run_id:
-        description: Optional previous independent run ID to retry failed or missing matches
+        description: شناسهٔ اجرای مستقل قبلی برای تکرار بازی‌های ناموفق
         type: string
       extra_time:
-        description: Play extra time if regulation is tied
+        description: وقت اضافه در صورت تساوی در وقت قانونی
         type: boolean
         default: false
       penalties:
-        description: Enable a penalty shootout if the final score is tied
+        description: ضربات پنالتی تعیین برنده در صورت تساوی
         type: boolean
         default: false
       dry_run:
-        description: Validate and show the schedule only
+        description: پیش‌نمایش بدون اجرای مسابقه
         type: boolean
         default: true
 
@@ -85,6 +85,7 @@ permissions:
 
 jobs:
   run:
+    name: مسابقات پیشرفته
     uses: ./.github/workflows/run-match-plan.yml
     with:
       dry_run: ${{ inputs.dry_run }}

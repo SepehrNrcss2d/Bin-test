@@ -22,6 +22,31 @@ CARD = re.compile(r"(yellow|red)_card_([lr])_(\d+)")
 FOUL = re.compile(r"(foul_(?:charge|push|multiple_attack|ballout)|back_pass|free_kick_fault|catch_fault|illegal_defense)_([lr])")
 COMMAND = re.compile(r"^\d+(?:,\d+)?\s+Recv ([A-Za-z0-9_+-]{1,15})_\d+: \((kick|tackle|catch|dash)\b")
 SEED = re.compile(r"(?:Using given )?Simulator Random Seed: (\d+)")
+STATUS_FA = {
+    "ok": "کامل",
+    "missing": "فایل نتیجه دریافت نشد",
+    "setup_error": "آماده‌سازی بستهٔ تیم ناموفق بود",
+    "startup_timeout": "آماده شدن سرور یا ثبت بازیکنان از مهلت گذشت",
+    "match_timeout": "مسابقه در مهلت تعیین‌شده پایان نیافت",
+    "stalled": "چرخهٔ بازی متوقف شد",
+    "server_exit": "فرایند سرور متوقف شد",
+    "team_exit": "فرایند تیم متوقف شد",
+    "invalid": "اعتبارسنجی مسابقه ناموفق بود",
+}
+DETAIL_FA = {
+    "package hash mismatch": "هش بسته با فهرست تیم‌ها مطابقت ندارد",
+    "has unresolved dependencies": "کتابخانهٔ لازم برای اجرای تیم پیدا نشد",
+    "Invalid launcher or working directory": "راه‌انداز تیم یا پوشهٔ اجرای آن پیدا نشد",
+    "Unexpected server version": "نسخهٔ سرور با تنظیمات مسابقه مطابقت ندارد",
+    "Early time_over": "سرور پیش از پایان وقت قانونی بازی را متوقف کرد",
+    "Unexpected final team names": "نام تیم‌های ثبت‌شده با برنامهٔ مسابقه مطابقت ندارد",
+    "The RCG is incomplete": "لاگ بازی فاقد پایان مسابقه یا تابلوی نهایی است",
+    "A player was absent": "یک بازیکن دست‌کم ده فریم متوالی از بازی غایب بود",
+    "Missing expected halftime": "پایان نیمهٔ اول در لاگ داور ثبت نشده است",
+    "Tied match ended without the requested extra time": "مسابقهٔ مساوی بدون وقت اضافهٔ درخواستی پایان یافت",
+    "Tied match ended without the requested penalty shootout": "مسابقهٔ مساوی بدون پنالتی درخواستی پایان یافت",
+    "Penalty scoreboard disagrees with referee": "نتیجهٔ پنالتی در تابلو و لاگ داور یکسان نیست",
+}
 
 
 def parameter(line, key):
@@ -218,6 +243,13 @@ def pack_logs(directory):
             path.unlink()
 
 
+def winner_of(row):
+    if "winner" in row:
+        return row["winner"]
+    left, right = row["goals_left"], row["goals_right"]
+    return row["left"] if left > right else row["right"] if right > left else None
+
+
 def standings(rows, ids):
     totals = {key: Counter() for key in ids}
     differences = {key: [] for key in ids}
@@ -232,8 +264,7 @@ def standings(rows, ids):
             item["conceded"] += conceded
             item["goal_difference"] += scored - conceded
             differences[row[side]].append(scored - conceded)
-            winner = row.get("winner", row[side] if scored > conceded
-                             else row[opposite] if scored < conceded else None)
+            winner = winner_of(row)
             if winner == row[side]:
                 item["wins"] += 1
                 item["points"] += 3
@@ -267,10 +298,96 @@ def write_csv(path, rows):
         writer.writerows(rows)
 
 
+def team_title(plan, key):
+    spec = plan["teams"][key]
+    return spec.get("label", spec.get("name", key))
+
+
+def match_detail_fa(row):
+    detail = row.get("detail") or ""
+    for source, translation in DETAIL_FA.items():
+        if source in detail:
+            return translation
+    return STATUS_FA.get(row["status"], "نتیجهٔ نامعتبر")
+
+
+def score_text(row, prefix, sides):
+    first, opponent = (row.get(prefix + side) for side in sides)
+    if first is None or opponent is None:
+        return "—"
+    return f"\u200e{first}–{opponent}\u200e"
+
+
+def match_display(plan, row, primary):
+    side = "left" if row["left"] == primary else "right"
+    sides = (side, "right" if side == "left" else "left")
+    location = "چپ" if side == "left" else "راست"
+    if row["status"] != "ok":
+        return [row["game"], location, "—", "—", "—", match_detail_fa(row)]
+    extra = row.get("extra_time_played", False)
+    shootout = row.get("penalties_played", False)
+    timed_score = score_text(row, "goals_", sides)
+    normal_score = score_text(row, "regulation_goals_", sides) if extra else timed_score
+    penalty_score = score_text(row, "penalty_goals_", sides) if shootout else "—"
+    phase = "ضربات پنالتی" if shootout else "وقت اضافه" if extra else "وقت قانونی"
+    winner = winner_of(row)
+    if winner is None:
+        outcome = f"مساوی در {phase}"
+    else:
+        result = "برد" if winner == primary else "باخت"
+        outcome = f"{result} در {phase} · برنده {team_title(plan, winner)}"
+    return [row["game"], location, normal_score, timed_score if extra else "—", penalty_score, outcome]
+
+
+def markdown_report(plan, games_by_pair, groups, rows, stats, counts):
+    report = [
+        "# نتایج مسابقات روبوکاپ", "",
+        f'**مسابقات معتبر {counts["ok"]} از {len(rows)}** · '
+        f'مسابقات نامعتبر یا بدون نتیجه {len(rows)-counts["ok"]}', "",
+        "در هر جدول، گل‌های تیم اول پیش از گل‌های حریف آمده‌اند. "
+        "ستون پایان وقت اضافه مجموع گل‌ها تا پایان آن دوره را نشان می‌دهد. ضربات پنالتی جدا شمرده می‌شوند.", "",
+    ]
+    for group in groups:
+        games = games_by_pair[group["pair"]]
+        first, opponent = games[0]["left"], games[0]["right"]
+        wins, losses = group["a_wins"], group["b_wins"]
+        if first != group["team_a"]:
+            wins, losses = losses, wins
+        report.extend([
+            f"## {team_title(plan, first)} مقابل {team_title(plan, opponent)}", "",
+            f'**{wins} برد · {group["draws"]} مساوی · {losses} باخت** '
+            f'از {group["valid"]} مسابقهٔ معتبر', "",
+            *table(["دور", "سمت تیم اول", "وقت قانونی", "پایان وقت اضافه", "پنالتی", "نتیجه و وضعیت"],
+                   [match_display(plan, row, first) for row in games]),
+            "",
+        ])
+    report.extend([
+        "## آمار کلی", "",
+        *table(["تیم", "بازی معتبر", "برد", "مساوی", "باخت", "گل زده", "گل خورده",
+                "تفاضل", "امتیاز", "درصد برد", "میانگین گل زده", "انحراف معیار تفاضل"], [
+            [team_title(plan, r["team"]), *[r[k] if r[k] is not None else "—" for k in (
+                "played", "wins", "draws", "losses", "scored", "conceded", "goal_difference",
+                "points", "win_pct", "mean_goals", "goal_difference_stddev")]] for r in stats
+        ]),
+        "",
+    ])
+    failures = [r for r in rows if r["status"] != "ok"]
+    if failures:
+        report.extend(["## مسابقات ناموفق یا بدون نتیجه", ""])
+        report.extend(f'- `{r["id"]}` · {team_title(plan, r["left"])} و {team_title(plan, r["right"])} · '
+                      f'{match_detail_fa(r)}' for r in failures)
+        report.extend(["", "جزئیات فنی هر خطا در فیلد `detail` فایل `results.json` ثبت شده است."])
+    return "\n".join(report) + "\n"
+
+
 def aggregate(plan, incoming, destination):
     by_id = {r["id"]: r for r in plan["carry"]}
     pending = set(plan["pending"])
-    for path in sorted(Path(incoming).glob("batch-*/result-m*.json")):
+    incoming = Path(incoming)
+    # GitHub extracts a single artifact directly into the download directory.
+    # Multiple artifacts get one subdirectory per batch with merge-multiple off.
+    paths = sorted([*incoming.glob("result-m*.json"), *incoming.glob("batch-*/result-m*.json")])
+    for path in paths:
         row = read_json(path)
         key = row["id"]
         require(key in pending and key not in by_id, f"Unexpected or duplicate result {key}")
@@ -291,9 +408,11 @@ def aggregate(plan, incoming, destination):
     write_json(destination / "standings.json", stats)
     write_csv(destination / "results.csv", rows)
     write_csv(destination / "standings.csv", stats)
+    games_by_pair = {}
+    for row in rows:
+        games_by_pair.setdefault(row["pair"], []).append(row)
     groups = []
-    for pair in dict.fromkeys(r["pair"] for r in rows):
-        games = [r for r in rows if r["pair"] == pair]
+    for pair, games in games_by_pair.items():
         keys = sorted({games[0]["left"], games[0]["right"]})
         local = {x["team"]: x for x in standings(games, keys)}
         a, b = [local[k] for k in keys]
@@ -305,33 +424,18 @@ def aggregate(plan, incoming, destination):
                        "shootouts": sum(bool(r.get("penalties_played")) for r in games if r["status"] == "ok")})
     write_json(destination / "pairings.json", groups)
     write_csv(destination / "pairings.csv", groups)
-    report = ["# Bin-test results", "",
-              f'{counts["ok"]} valid of {len(rows)} planned matches. '
-              f'{len(rows)-counts["ok"]} incomplete or invalid.', "",
-              "## Standings", "",
-              *table(["Team", "Played", "W", "D", "L", "GF", "GA", "GD", "Points", "Win %", "Mean GF", "GD SD"], [
-                  [r[k] if r[k] is not None else "—" for k in (
-                      "team", "played", "wins", "draws", "losses", "scored", "conceded",
-                      "goal_difference", "points", "win_pct", "mean_goals", "goal_difference_stddev")] for r in stats]),
-              "", "## Pairings", "",
-              *table(["A", "B", "Valid", "Failed", "A wins", "Draws", "B wins", "Goals A–B", "Extra time", "Shootouts"], [
-                  [r["team_a"], r["team_b"], r["valid"], r["failed"], r["a_wins"],
-                   r["draws"], r["b_wins"], f'{r["goals_a"]}–{r["goals_b"]}', r["extra_time_games"], r["shootouts"]] for r in groups]),
-              "", "## Incomplete matches", ""]
-    report.extend(f'- {r["id"]} ({r["left"]} vs {r["right"]}): {r["status"]}' for r in rows if r["status"] != "ok")
-    if len(rows) == counts["ok"]:
-        report.append("All matches completed.")
-    (destination / "report.md").write_text("\n".join(report) + "\n", encoding="utf-8")
+    report = markdown_report(plan, games_by_pair, groups, rows, stats, counts)
+    (destination / "report.md").write_text(report, encoding="utf-8")
     bars = ['<svg xmlns="http://www.w3.org/2000/svg" width="640" '
             f'height="{65+len(stats)*30}" viewBox="0 0 640 {65+len(stats)*30}">',
             '<rect width="100%" height="100%" fill="#fff"/>',
             '<g font-family="sans-serif" font-size="13" fill="#172334">',
-            '<text x="20" y="25" font-size="17">Win rate in valid matches</text>']
+            '<text x="20" y="25" font-size="17">نرخ برد در مسابقات معتبر</text>']
     for i, row in enumerate(stats):
         y = 52 + i*30
         win_pct = row["win_pct"]
         bars.extend([
-            f'<text x="20" y="{y}">{html.escape(row["team"])}</text>',
+            f'<text x="20" y="{y}">{html.escape(team_title(plan, row["team"]))}</text>',
             f'<rect x="365" y="{y-11}" width="200" height="13" fill="#dbe6f5"/>',
             f'<rect x="365" y="{y-11}" width="{2*(win_pct or 0):.2f}" height="13" fill="#1763ab"/>',
             f'<text x="575" y="{y}">{win_pct if win_pct is not None else "—"}</text>',

@@ -16,7 +16,7 @@ from .archives import cache_archive, inspect_team, unpack
 from .config import ConfigError, ROOT, require, write_json
 from .planning import batches
 from .protocol import BEFORE_KICK_OFF, TIME_OVER, Monitor, choose_ports, connected
-from .records import SEED, match_stats, pack_logs
+from .records import SEED, match_detail_fa, match_stats, pack_logs
 from .rules import periods
 
 
@@ -295,7 +295,8 @@ def run_series(server, plan, fixture, packages, package_errors, output, scratch)
             shutil.rmtree(logs)
         else:
             pack_logs(logs)
-        print(f'{match["id"]} attempt {attempt}: {status}', flush=True)
+        outcome = match_detail_fa({"status": status, "detail": detail})
+        print(f'{match["id"]} · تلاش {attempt} · {outcome}', flush=True)
         if status == "ok":
             break
     return {**match, **result, "status": status, "detail": detail, "attempts": history}
@@ -308,6 +309,7 @@ def run_batch(server, plan, key, root, output):
     fixtures = [m for m in plan["matches"] if m["id"] in wanted]
     team_ids = sorted({m[s] for m in fixtures for s in ("left", "right")})
     packages, package_errors = {}, {}
+    invalid = 0
     with TemporaryDirectory(prefix="bintest-") as work:
         scratch = Path(work).resolve()
         for team_id in team_ids:
@@ -324,3 +326,6 @@ def run_batch(server, plan, key, root, output):
         for fixture in fixtures:
             result = run_series(server, plan, fixture, packages, package_errors, output, scratch)
             write_json(output / f'result-{fixture["id"]}.json', result)
+            invalid += result["status"] != "ok"
+    print(f'{len(fixtures)-invalid} نتیجهٔ معتبر از {len(fixtures)} مسابقه', flush=True)
+    return invalid

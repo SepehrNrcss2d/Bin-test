@@ -30,7 +30,7 @@ def plan_command(args):
         plan = build_plan(raw.get("inputs", raw), catalog, rules)
     write_json(args.output, plan)
     selection = sorted(batches(plan).keys())
-    print(f'{len(plan["pending"])} pending matches in {len(selection)} jobs', flush=True)
+    print(f'{len(plan["pending"])} مسابقه در {len(selection)} کار اجرایی برنامه‌ریزی شد', flush=True)
     if args.github_output:
         with args.github_output.open("a", encoding="utf-8") as file:
             print("matrix=" + json.dumps({"batch": selection}, separators=(",", ":")), file=file)
@@ -104,13 +104,16 @@ def main():
         recipe = read_json(args.plan)
         require(args.batch in batches(recipe), "Unknown batch ID")
         check_rules(recipe["rules"], read_json(RULES))
-        run_batch(server, recipe, args.batch, ROOT, args.output)
+        return 2 if run_batch(server, recipe, args.batch, ROOT, args.output) else 0
     elif args.action == "report":
         invalid = aggregate(read_json(args.plan), args.incoming, args.output)
         if args.github_summary:
-            content = (args.output / "report.md").read_text(encoding="utf-8")
+            content = (args.output / "report.md").read_bytes()
+            if len(content) > 850_000:
+                content = (content[:850_000].rsplit(b"\n", 1)[0]
+                           + "\n\nنسخهٔ کامل در فایل report.md از بستهٔ match-report در دسترس است.\n".encode())
             with args.github_summary.open("a", encoding="utf-8") as stream:
-                stream.write(content[:850000] + "\n")
+                stream.write(content.decode("utf-8") + "\n")
         return 2 if invalid else 0
     elif args.action == "register":
         add_team(args)

@@ -40,7 +40,7 @@ class OfflineRunner(unittest.TestCase):
         plan = build_plan({"team_a": "alpha", "team_b": "beta", "games": 2, "logs": "all",
                            "memory": "continuous"}, self.catalog, self.rules)
         output = self.root / "incoming/batch-b001"
-        run_batch(self.server, plan, "b001", self.root, output)
+        self.assertEqual(run_batch(self.server, plan, "b001", self.root, output), 0)
         first = read_json(output / "result-m0001.json")
         second = read_json(output / "result-m0002.json")
         self.assertEqual([r["status"] for r in first["attempts"]], ["team_exit", "ok"])
@@ -66,3 +66,12 @@ class OfflineRunner(unittest.TestCase):
         self.assertEqual(aggregate(plan, self.root/"absent", report), 1)
         self.assertEqual(read_json(report/"results.json")[0]["status"], "missing")
         self.assertEqual({r["played"] for r in read_json(report/"standings.json")}, {0})
+
+    def test_failed_setup_keeps_result_and_marks_batch_unsuccessful(self):
+        (self.root / "teams/packages/alpha.zip").unlink()
+        plan = build_plan({"team_a": "alpha", "team_b": "beta", "games": 1}, self.catalog, self.rules)
+        output = self.root / "incoming"
+        self.assertEqual(run_batch(self.server, plan, "b001", self.root, output), 1)
+        row = read_json(output / "result-m0001.json")
+        self.assertEqual(row["status"], "setup_error")
+        self.assertEqual(aggregate(plan, output, self.root / "report"), 1)
