@@ -45,6 +45,7 @@ DETAIL_FA = {
     "Incomplete RCG cycle": "توالی چرخه‌های بازی با دوره‌های مسابقه مطابقت ندارد",
     "Missing kick_off_": "شروع یکی از دوره‌ها در لاگ داور ثبت نشده است",
     "Missing time_": "اعلان پایان بازی در لاگ داور کامل نیست",
+    "Missing match logs": "فایل‌های بازی از کانتینر دریافت نشدند",
     "Missing or duplicate referee goal": "توالی اعلام گل‌ها در لاگ داور نامعتبر است",
     "Missing player registration": "ثبت یکی از بازیکنان در لاگ داور پیدا نشد",
     "No live messages": "بازیکن ثبت شده اما هنگام بازی هیچ پیامی نفرستاده است",
@@ -157,7 +158,7 @@ def inspect_rcg(path, audit=None):
                     saw_roster = True
     require(terminal is not None and latest_show >= terminal and scores and scores[-1][0] >= terminal,
             "The RCG is incomplete (missing full-time mode, final frame or scoreboard)")
-    require(saw_roster, "The RCG has no live player state")
+    require(saw_roster or (audit and audit.allow_no_play_on and audit.last), "The RCG has no live player state")
     require(max(max_missing_streak.values(), default=0) < 10, "A player was absent for 10 consecutive live frames")
     return terminal, scores, possession
 
@@ -370,6 +371,8 @@ def match_display(plan, row, primary):
 
 def markdown_report(plan, games_by_pair, groups, rows, stats, counts):
     clock = "همگام آزمایشی" if plan["sync"] else "زمان واقعی"
+    if plan.get("engine") == "simple":
+        clock = f'هر نیمه {plan["rules"]["half_time"]} ثانیهٔ شبیه‌سازی'
     report = [
         "# نتایج مسابقات روبوکاپ", "",
         f"**{profile_label(plan)}** · {clock} · سرور {plan['rules']['version']}", "",
@@ -399,6 +402,9 @@ def markdown_report(plan, games_by_pair, groups, rows, stats, counts):
                            "اثر آن بر بازی مشخص نیست. برای بررسی پیام اصلی از `logs=all` استفاده کنید.", ""])
         if any(r.get("type_warnings") for r in verified):
             report.extend(["سرور برخی درخواست‌های تغییر نوع بازیکن را نپذیرفت. ستون `type_warnings` را ببینید.", ""])
+        if plan.get("engine") == "simple" and any(r.get("synch_mode") is False for r in verified):
+            report.extend(["مسابقه‌های شامل بستهٔ ناسازگار به‌صورت غیرهمگام اجرا شدند. "
+                           "حالت هر بازی در ستون `synch_mode` ثبت شده است.", ""])
     for group in groups:
         games = games_by_pair[group["pair"]]
         first, opponent = games[0]["left"], games[0]["right"]

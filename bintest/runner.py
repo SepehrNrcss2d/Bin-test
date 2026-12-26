@@ -9,6 +9,7 @@ import tarfile
 import time
 import zipfile
 from contextlib import ExitStack, contextmanager
+from functools import partial
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
@@ -310,7 +311,7 @@ def move_state(state, prior):
         shutil.rmtree(old)
 
 
-def run_series(server, plan, fixture, packages, package_errors, output, scratch, isolate_players=False):
+def run_series(server, plan, fixture, packages, package_errors, output, scratch, execute_trial):
     match = {**fixture, "archive_left": plan["teams"][fixture["left"]]["sha256"],
              "archive_right": plan["teams"][fixture["right"]]["sha256"]}
     history = []
@@ -329,7 +330,7 @@ def run_series(server, plan, fixture, packages, package_errors, output, scratch,
             try:
                 if plan["memory"] == "continuous" and prior.exists():
                     shutil.copytree(prior, state, symlinks=True)
-                result = run_trial(server, match, plan, packages, logs, state, attempt, work, isolate_players)
+                result = execute_trial(server, match, plan, packages, logs, state, attempt, work)
                 if plan["memory"] == "continuous":
                     move_state(state, prior)
                 status, detail = "ok", ""
@@ -352,10 +353,12 @@ def run_series(server, plan, fixture, packages, package_errors, output, scratch,
     return {**match, **result, "status": status, "detail": detail, "attempts": history}
 
 
-def run_batch(server, plan, key, root, output, *, isolate_players=False):
+def run_batch(server, plan, key, root, output, *, isolate_players=False, execute_trial=None):
     output = Path(output).resolve()
     output.mkdir(parents=True, exist_ok=True)
-    wanted = set(batches(plan)[key])
+    wanted = set(batches(plan)[key]) if key is not None else set(plan["pending"])
+    if execute_trial is None:
+        execute_trial = partial(run_trial, isolate_players=isolate_players)
     fixtures = [m for m in plan["matches"] if m["id"] in wanted]
     team_ids = sorted({m[s] for m in fixtures for s in ("left", "right")})
     packages, package_errors = {}, {}
@@ -374,8 +377,7 @@ def run_batch(server, plan, key, root, output, *, isolate_players=False):
                     subprocess.SubprocessError) as error:
                 package_errors[team_id] = str(error)[:2000]
         for fixture in fixtures:
-            result = run_series(server, plan, fixture, packages, package_errors, output, scratch,
-                                isolate_players=isolate_players)
+            result = run_series(server, plan, fixture, packages, package_errors, output, scratch, execute_trial)
             write_json(output / f'result-{fixture["id"]}.json', result)
             invalid += result["status"] != "ok"
     print(f'{len(fixtures)-invalid} نتیجهٔ معتبر از {len(fixtures)} مسابقه', flush=True)

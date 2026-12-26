@@ -17,17 +17,25 @@ DISMISSAL = re.compile(r"red_card_([lr])_(\d+)")
 
 
 class LogAudit:
-    def __init__(self, match, rules, sync, coaches, physics_seed=None):
+    def __init__(self, match, rules, sync, coaches, physics_seed=None, *, simple=False):
         self.rules = rules
         self.names = (match["name_left"], match["name_right"])
         self.coaches = set(coaches)
         self.seed = match["seed"]
         self.physics_seed = physics_seed
         self.expected = read_json(REFERENCE)
+        # In a very short simple test the referee can finish both halves
+        # without the ball entering play. Registration is still mandatory.
+        self.allow_no_play_on = (simple and
+                                 periods(rules).normal_half <= self.expected["server_param"]["drop_ball_time"])
         self.expected["server_param"].update(
             synch_mode=int(sync), nr_extra_halfs=rules["nr_extra_halfs"],
             penalty_shoot_outs=int(rules["penalty_shoot_outs"]),
         )
+        if simple:
+            keys = ("connect_wait", "kick_off_wait", "game_over_wait", "synch_offset")
+            self.expected["server_param"].update({key: rules["timing"][key] for key in keys},
+                                                 half_time=rules["half_time"])
         self.parameters = {}
         self.last = 0
         self.gaps = set()

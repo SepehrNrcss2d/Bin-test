@@ -4,7 +4,8 @@ set -euo pipefail
 src=$(realpath -- "$1")
 out=$(realpath -m -- "$2")
 root=$(cd -- "$(dirname -- "$0")/.." && pwd)
-revision=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["commit"])' "$root/server/regulation.json")
+profile=${3:-"$root/server/regulation.json"}
+revision=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["commit"])' "$profile")
 test "$(git -C "$src" rev-parse HEAD)" = "$revision"
 test -z "$(git -C "$src" status --porcelain --untracked-files=normal)"
 

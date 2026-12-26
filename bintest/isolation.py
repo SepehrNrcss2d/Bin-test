@@ -43,7 +43,10 @@ def container_prefix(network, cwd, libraries):
     return ["docker", "run", "--rm", "--pull=never", "--network", name,
             "--label", f"bintest.trial={name}", "--user", "1000:1000",
             "--security-opt=no-new-privileges", "--workdir", "/home",
-            "--mount", f"type=bind,src={cwd},dst=/home,readonly",
+            "--mount", f"type=bind,src={cwd},dst=/bintest-release,readonly",
             "-e", "ip=" + gateway, "-e", "num",
             "-e", "RCSS_PORT=6000", "-e", "RCSS_COACH_PORT=6002",
-            "-e", "LD_LIBRARY_PATH=" + dirs, image]
+            "-e", "LD_LIBRARY_PATH=" + dirs, image,
+            # Some official players use std::fstream with in|out even for
+            # loading model weights. Each container owns its working copy.
+            "sh", "-ec", 'cp -a --no-preserve=ownership /bintest-release/. /home/; exec "$@"', "bintest"]
