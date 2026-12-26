@@ -24,6 +24,10 @@ class LogAudit:
         self.seed = match["seed"]
         self.physics_seed = physics_seed
         self.expected = read_json(REFERENCE)
+        # In a very short simple test the referee can finish both halves
+        # without the ball entering play. Registration is still mandatory.
+        self.allow_no_play_on = (simple and
+                                 periods(rules).normal_half <= self.expected["server_param"]["drop_ball_time"])
         self.expected["server_param"].update(
             synch_mode=int(sync), nr_extra_halfs=rules["nr_extra_halfs"],
             penalty_shoot_outs=int(rules["penalty_shoot_outs"]),
