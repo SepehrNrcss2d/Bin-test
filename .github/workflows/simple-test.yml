@@ -1,8 +1,6 @@
 name: تست ساده
 run-name: تست ساده
 "on":
-  push:
-    branches: [audit/bin-repair-2026]
   workflow_dispatch:
     inputs:
       main_team:
@@ -96,13 +94,8 @@ jobs:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           persist-credentials: false
-      - name: تنظیم مسابقهٔ یک‌ثانیه‌ای آزمایشی
-        if: github.event_name == 'push'
-        run: |
-          echo '{"inputs":{"main_team":"YuShan2026","opponent_1":"ITAndroids","rounds":1,"half_time":1,"keep_logs":true}}' > "$RUNNER_TEMP/simple-verification.json"
-          echo "SIMPLE_INPUTS=$RUNNER_TEMP/simple-verification.json" >> "$GITHUB_ENV"
       - name: بررسی انتخاب تیم‌ها و ساخت برنامه
-        run: python3 -m bintest.simple --inputs "${SIMPLE_INPUTS:-$GITHUB_EVENT_PATH}" --output out --plan-only
+        run: python3 -m bintest.simple --inputs "$GITHUB_EVENT_PATH" --output out --plan-only
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           repository: rcsoccersim/rcssserver
@@ -113,21 +106,12 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends build-essential cmake ninja-build bison flex libfl-dev libboost-system-dev zlib1g-dev
-          server/build.sh vendor/rcssserver "$RUNNER_TEMP/simple-server"
+          server/build.sh vendor/rcssserver "$RUNNER_TEMP/simple-server" server/simple.json
           docker build --tag bintest-player:simple - < server/players.Dockerfile
       - name: اجرای متوالی مسابقات
         run: |
-          python3 -m bintest.simple --inputs "${SIMPLE_INPUTS:-$GITHUB_EVENT_PATH}" --output out \
+          python3 -m bintest.simple --inputs "$GITHUB_EVENT_PATH" --output out \
             --server "$RUNNER_TEMP/simple-server/rcssserver/bin/rcssserver"
-      - name: بررسی محیط اجرایی بسته‌ها و پاک‌سازی
-        if: github.event_name == 'push'
-        run: |
-          test -z "$(docker ps -q)"
-          docker tag bintest-player:simple bintest-player:rc26
-          python3 -m tools.check_players
-          test -z "$(docker network ls -q --filter name=bintest-)"
-          python3 -m unittest discover -s tests -q
-          go run github.com/rhysd/actionlint/cmd/actionlint@v1.7.11 -shellcheck= -pyflakes= .github/workflows/*.yml
       - name: ذخیرهٔ نتایج و لاگ‌ها
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7

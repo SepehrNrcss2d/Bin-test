@@ -1,0 +1,27 @@
+{
+  "version": "19.0.0",
+  "commit": "ce870013f2c6b31b9e93774abb2822c2f346c287",
+  "half_time": 300,
+  "nr_normal_halfs": 2,
+  "nr_extra_halfs": 0,
+  "penalty_shoot_outs": false,
+  "simulator_step": 100,
+  "game_log_version": 6,
+  "players_per_team": 11,
+  "timing": {
+    "auto_mode": true,
+    "connect_wait": 1000000,
+    "kick_off_wait": 35,
+    "game_over_wait": 10,
+    "recv_step": 10,
+    "send_step": 150,
+    "send_vi_step": 100,
+    "sense_body_step": 100,
+    "slow_down_factor": 1,
+    "synch_offset": 1,
+    "synch_see_offset": 0,
+    "synch_micro_sleep": 1
+  },
+  "startup_timeout": 45,
+  "match_timeout": 720
+}

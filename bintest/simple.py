@@ -13,7 +13,7 @@ from contextlib import ExitStack, contextmanager
 from pathlib import Path
 
 from .archives import inspect_team
-from .config import ROOT, RULES, bounded_int, load_catalog, read_json, require, write_json
+from .config import ROOT, bounded_int, load_catalog, read_json, require, write_json
 from .isolation import docker
 from .planning import FRA_NO_DONE, as_boolean, build_plan
 from .records import SEED, aggregate, match_stats
@@ -23,17 +23,16 @@ from .verification import LogAudit
 
 IMAGE = "bintest-player:simple"
 PORTS = (6000, 6001, 6002)
-TIMING = dict(connect_wait=1_000_000, kick_off_wait=35, game_over_wait=10, synch_offset=1)
 TYPE_SEED = 75_000
+RULES = ROOT / "server/simple.json"
 
 
 def simple_plan(inputs, catalog):
     rules = read_json(RULES)
-    half = bounded_int(inputs.get("half_time", 300), "half_time", 1, 32_767)
+    half = bounded_int(inputs.get("half_time", rules["half_time"]), "half_time", 1, 32_767)
     rounds = bounded_int(inputs.get("rounds", 1), "rounds", 1, 1024)
     keep = as_boolean(inputs.get("keep_logs", False), "keep_logs")
-    rules.update(half_time=half, startup_timeout=45, match_timeout=2 * half + 120,
-                 timing=rules["timing"] | TIMING)
+    rules.update(half_time=half, match_timeout=rules["match_timeout"] + 2 * (half - rules["half_time"]))
     choices = {k: inputs[k] for k in ("main_team", "opponent_1", "opponent_2", "opponent_3") if k in inputs}
     if not choices:
         choices = {k: inputs[k] for k in ("team_a", "team_b", "mode") if k in inputs}
