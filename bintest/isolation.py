@@ -36,7 +36,7 @@ def player_network():
 
 
 def container_prefix(network, cwd, libraries):
-    name, _, image = network
+    name, gateway, image = network
     require(all(p.is_relative_to(cwd) for p in libraries),
             "Container libraries must be in the team working directory")
     dirs = ":".join("/home/" + str(p.relative_to(cwd)) for p in libraries)
@@ -44,5 +44,6 @@ def container_prefix(network, cwd, libraries):
             "--label", f"bintest.trial={name}", "--user", "1000:1000",
             "--security-opt=no-new-privileges", "--workdir", "/home",
             "--mount", f"type=bind,src={cwd},dst=/home,readonly",
+            "-e", "ip=" + gateway, "-e", "num",
             "-e", "RCSS_PORT=6000", "-e", "RCSS_COACH_PORT=6002",
             "-e", "LD_LIBRARY_PATH=" + dirs, image]

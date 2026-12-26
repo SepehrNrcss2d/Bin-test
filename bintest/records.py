@@ -41,6 +41,13 @@ DETAIL_FA = {
     "Unexpected server version": "نسخهٔ سرور با تنظیمات مسابقه مطابقت ندارد",
     "RCG setting mismatch": "پارامتر واقعی سرور در لاگ با تنظیمات انتخابی تطبیق ندارد",
     "Missing online coach": "مربی تیم تا پیش از شروع بازی وصل نشد",
+    "Unexpected player seed": "بذر نوع بازیکن با تنظیم انتخابی یا بذر سرور یکسان نیست",
+    "Incomplete RCG cycle": "توالی چرخه‌های بازی با دوره‌های مسابقه مطابقت ندارد",
+    "Missing kick_off_": "شروع یکی از دوره‌ها در لاگ داور ثبت نشده است",
+    "Missing time_": "اعلان پایان بازی در لاگ داور کامل نیست",
+    "Missing or duplicate referee goal": "توالی اعلام گل‌ها در لاگ داور نامعتبر است",
+    "Missing player registration": "ثبت یکی از بازیکنان در لاگ داور پیدا نشد",
+    "No live messages": "بازیکن ثبت شده اما هنگام بازی هیچ پیامی نفرستاده است",
     "Player silent": "حداقل یک بازیکن برای ۱۰۰ چرخهٔ متوالی پیامی نفرستاد",
     "Missing RCG cycles": "بخشی از چرخه‌های بازی در لاگ وجود ندارد",
     "Goals disagree": "تابلوی نهایی و گل‌های اعلام‌شدهٔ داور اختلاف دارند",
@@ -382,6 +389,16 @@ def markdown_report(plan, games_by_pair, groups, rows, stats, counts):
             report.extend(["برخی مسابقات بذر فیزیک مشترک دارند. هنگام مقایسه، ستون `physics_seed` را ببینید.", ""])
         if any(not r.get("sampled_play_on") for r in verified):
             report.extend(["برای برخی بازی‌ها نمونهٔ قابل استفاده برای برآورد مالکیت وجود ندارد.", ""])
+        warnings = Counter()
+        for row in verified:
+            for side in ("left", "right"):
+                if row.get(f"model_warnings_{side}"):
+                    warnings[row[side]] += 1
+        for key, count in warnings.items():
+            report.extend([f"{team_title(plan, key)} در {count} مسابقه هشدار باز نشدن فایل مدل داده است. "
+                           "اثر آن بر بازی مشخص نیست. برای بررسی پیام اصلی از `logs=all` استفاده کنید.", ""])
+        if any(r.get("type_warnings") for r in verified):
+            report.extend(["سرور برخی درخواست‌های تغییر نوع بازیکن را نپذیرفت. ستون `type_warnings` را ببینید.", ""])
     for group in groups:
         games = games_by_pair[group["pair"]]
         first, opponent = games[0]["left"], games[0]["right"]

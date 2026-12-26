@@ -1,5 +1,6 @@
 """Check the nine ready-to-use releases and the Docker transport without starting agents."""
 from pathlib import Path
+from contextlib import ExitStack
 import socket
 import subprocess
 import time
@@ -8,6 +9,7 @@ from tempfile import TemporaryDirectory
 from bintest.archives import cache_archive, inspect_team, unpack
 from bintest.config import ROOT, load_catalog
 from bintest.isolation import container_prefix, player_network
+from bintest.launch_players import TEAM_INTERVAL
 from bintest.runner import team_launch
 
 
@@ -37,7 +39,7 @@ def check_archives(scratch, network):
 
 
 def check_transport(scratch, network):
-    # No soccer binaries or server are used here. Echo each slot to an ephemeral UDP sink.
+    # No soccer binaries or server are used here. Use an ephemeral UDP echo socket.
     with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as sock:
         sock.bind((network[1], 0))
         port = sock.getsockname()[1]
@@ -46,24 +48,37 @@ def check_transport(scratch, network):
         demo.mkdir()
         stub = demo / "start"
         stub.write_text('#!/bin/bash\nset -eu\ntest "$2" = .\ntest "$PWD" = /home\n'
-                        f'echo "$3" > "/dev/udp/$1/{port}"\nexec sleep 65\n')
+                        'test "$ip" = "$1" && test "$num" = "$3" || exit 1\n'
+                        'test "$pp:$cp:$run_path" = "6000:6002:."\n'
+                        f'exec 3<>"/dev/udp/$1/{port}"\necho "$3" >&3\n'
+                        'read -r -t 4 reply <&3\ntest "$reply" = ok\necho ack >&3\nexec sleep 65\n')
         stub.chmod(0o755)
         spec = dict(launcher="robocup_player", args=[], libraries=[], executables=[],
                     workdir=".", start="start")
-        match = dict(id="stub", name_left="stub", archive_right="none")
+        match = dict(id="stub", name_left="stub1", name_right="stub2", archive_left="none", archive_right="none")
         try:
-            with team_launch(demo, spec, match, "left", (6000, 6001, 6002), scratch,
-                             scratch / "state", 1, network) as proc:
-                starts, addresses = [], set()
-                for n in range(1, 13):
-                    payload, addr = sock.recvfrom(1024)
-                    assert int(payload) == n and proc.poll() is None
-                    starts.append(time.monotonic())
-                    addresses.add(addr[0])
-                assert len(addresses) == 12
-                print("UDP stub: 12 independent slots, first-to-last seconds", round(starts[-1]-starts[0], 2))
+            with ExitStack() as stack:
+                starts, addresses, groups = [], set(), []
+                begin = time.monotonic()
+                for side in ("left", "right"):
+                    if side == "right":
+                        time.sleep(max(0, begin + TEAM_INTERVAL - time.monotonic()))
+                    group = team_launch(demo, spec, match, side, (6000, 6001, 6002), scratch,
+                                        scratch / "state", 1, network)
+                    groups.append(stack.enter_context(group))
+                    for n in range(1, 13):
+                        payload, addr = sock.recvfrom(1024)
+                        assert int(payload) == n and all(p.poll() is None for p in groups)
+                        starts.append(time.monotonic())
+                        addresses.add(addr[0])
+                        sock.sendto(b"ok\n", addr)
+                        assert sock.recvfrom(1024) == (b"ack\n", addr)
+                assert len(addresses) == 24
+                print("UDP stub: 24 independent slots with replies, first-to-last seconds",
+                      round(starts[-1] - starts[0], 2))
         except Exception:
-            print((scratch / "left.stderr.log").read_text()[-1500:])
+            for path in scratch.glob("*.stderr.log"):
+                print(path.name, path.read_text()[-1500:])
             raise
 
 

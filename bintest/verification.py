@@ -13,6 +13,7 @@ REFERENCE = ROOT / "server/rc26-reference.json"
 NUMBER = re.compile(rf"\((\w+) ({FLOAT})\)")
 CLIENT = re.compile(r"^(\d+)(?:,(\d+))?\s+Recv ([^ ()]+)_(\d+|Coach): (.*)")
 GOAL = re.compile(r"goal_([lr])_(\d+)")
+DISMISSAL = re.compile(r"red_card_([lr])_(\d+)")
 
 
 class LogAudit:
@@ -78,11 +79,12 @@ class LogAudit:
     def referee(self, cycle, event):
         if event == "time_up_without_a_team":
             require(False, "Referee reported an absent team")
-        if event.startswith("red_card_"):
-            _, _, side, number = event.split("_")
-            self.dismissed[self.names[side == "r"], number] = cycle
+        if card := DISMISSAL.fullmatch(event):
+            self.dismissed[self.names[card[1] == "r"], card[2]] = cycle
         if goal := GOAL.fullmatch(event):
-            self.goals[goal[1] == "r"] = int(goal[2])
+            index = int(goal[1] == "r")
+            self.goals[index] += 1
+            require(self.goals[index] == int(goal[2]), "Missing or duplicate referee goal")
         if event.startswith(("penalty_score_", "penalty_miss_")):
             self.kicks[event] += 1
         self.ref.append((cycle, event))
@@ -98,8 +100,14 @@ class LogAudit:
         starts = set(timeline.starts[1:] if score["extra_time_played"] else [timeline.normal_half])
         require(self.last == scores[-1][0] == end and self.gaps <= starts,
                 "Incomplete RCG cycle coverage")
-        require((0, "kick_off_l") in self.ref and (end, "time_over") in self.ref,
-                "Missing kick-off or time_over in referee log")
+        for index, start in enumerate(timeline.starts if score["extra_time_played"] else timeline.starts[:2]):
+            mode = "kick_off_" + ("r" if index % 2 else "l")
+            require((start, mode) in self.ref, f"Missing {mode} at period start {start}")
+        require((end, "time_over") in self.ref, "Missing time_over in referee log")
+        if not score["penalties_played"]:
+            expected_end = timeline.timed_end if score["extra_time_played"] else timeline.normal_end
+            require(expected_end <= end <= expected_end + 1, "Unexpected end cycle before shootout")
+            require((end, "time_up") in self.ref, "Missing time_up in referee log")
         require(tuple(self.goals) == scores[-1][2], "Goals disagree with referee")
         kicks = tuple(self.kicks[f"penalty_{kind}_{side}"] for side in "lr" for kind in ("score", "miss"))
         require(kicks == scores[-1][3], "Penalty scoreboard disagrees with referee")

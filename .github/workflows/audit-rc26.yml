@@ -53,5 +53,8 @@ jobs:
       - name: کنترل بسته‌ها و ارتباط شبکه با فرستنده‌های ساختگی
         run: |
           docker build -t bintest-player:rc26 - < server/players.Dockerfile
+          docker save bintest-player:rc26 | gzip -1 > "$RUNNER_TEMP/players.tar.gz"
+          docker image rm bintest-player:rc26
+          docker load -i "$RUNNER_TEMP/players.tar.gz"
           python3 -m tools.check_players
           test -z "$(docker network ls -q --filter name=bintest-)"

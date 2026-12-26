@@ -17,7 +17,7 @@ from .config import ConfigError, ROOT, require, write_json
 from .isolation import container_prefix, player_network
 from .launch_players import TEAM_INTERVAL
 from .planning import batches
-from .protocol import BEFORE_KICK_OFF, TIME_OVER, Monitor, choose_ports, connected
+from .protocol import BEFORE_KICK_OFF, RED, TIME_OVER, Monitor, choose_ports, connected
 from .records import SEED, match_detail_fa, match_stats, pack_logs
 from .rules import periods
 from .verification import LogAudit
@@ -32,6 +32,12 @@ class MatchError(ConfigError):
 def process_environment():
     # Keep runner tokens and service variables outside team and server processes.
     return {"PATH": os.environ.get("PATH", os.defpath), "LANG": "C.UTF-8", "LC_ALL": "C"}
+
+
+def model_warnings(log):
+    # Keep a count even when the log retention policy removes successful logs.
+    with log.open("rb") as stream:
+        return sum(b"Neither " in line and b".net can be opened" in line for line in stream)
 
 
 def group_alive(process):
@@ -108,7 +114,8 @@ def team_launch(package, spec, match, side, ports, directory, state, attempt, ne
         entry = "./" + str(launcher.relative_to(cwd))
         prefix = container_prefix(network, cwd, libraries) if network else []
         host = network[1] if network else "127.0.0.1"
-        command = [sys.executable, str(ROOT / "bintest/launch_players.py"), *prefix, entry, host, "."]
+        command = [sys.executable, str(ROOT / "bintest/launch_players.py"),
+                   str(directory / f".{side}-exits"), *prefix, entry, host, "."]
     elif spec["launcher"] != "exec":
         command.insert(0, spec["launcher"])
     env = process_environment() | {
@@ -174,7 +181,7 @@ def wait_roster(monitor, server, running, names, expected, deadline, coaches=(),
                 return
 
 
-def play_periods(monitor, server, teams, names, rules):
+def play_periods(monitor, server, teams, names, rules, exit_dirs=()):
     schedule = periods(rules)
     deadline = time.monotonic() + rules["match_timeout"]
     last_progress = time.monotonic()
@@ -201,6 +208,16 @@ def play_periods(monitor, server, teams, names, rules):
             last_progress, last_cycle = now, frame.cycle
         if now - last_progress > 50:
             raise MatchError("stalled", f"No cycle progress after {frame.cycle}")
+        for side, directory in exit_dirs:
+            if not directory.exists():
+                continue
+            for entry in directory.iterdir():
+                slot = int(entry.name)
+                if frame.roster.get((side, slot), 0) & RED:
+                    continue
+                # Allow time for an in-flight red card or time_over frame.
+                if now - stopped.setdefault((side, slot), now) >= 1:
+                    raise MatchError("team_exit", f"{side} client {slot} exited at cycle {frame.cycle}")
         for team in teams:
             code = team.poll()
             if code not in (None, 0) or (code == 0 and not group_alive(team)):
@@ -235,6 +252,7 @@ def run_trial(server, match, plan, packages, outputs, state, attempt, scratch, i
             shutil.copytree(packages[key], dest, symlinks=True)
             prepared[side] = team_launch(dest, plan["teams"][key], match, side, ports, outputs,
                                          state / key, attempt, network if side in official else None)
+        server_started = time.monotonic()
         proc = stack.enter_context(process_group(argv, scratch, server_env, server_log))
         monitor = stack.enter_context(Monitor(ports[0]))
         deadline = time.monotonic() + rules["startup_timeout"]
@@ -245,7 +263,8 @@ def run_trial(server, match, plan, packages, outputs, state, attempt, scratch, i
         physics = SEED.search(banner)
         require(physics is not None, "Missing simulator seed in server log")
         if official:
-            time.sleep(3)
+            # SS2DTR allows one second for the server check and three to warm up.
+            time.sleep(max(3.0, server_started + 4.0 - time.monotonic()))
         # SS2DTR starts the entire left team (including coach) before the right.
         not_before = time.monotonic() + (TEAM_INTERVAL if "left" in official else 0)
         left = stack.enter_context(prepared["left"])
@@ -254,7 +273,8 @@ def run_trial(server, match, plan, packages, outputs, state, attempt, scratch, i
         wait_roster(monitor, proc, (left, right), names, rules["players_per_team"], deadline,
                     coaches, server_log)
         try:
-            play_periods(monitor, proc, (left, right), names, rules)
+            exits = [(s[0], outputs / f".{s}-exits") for s in official]
+            play_periods(monitor, proc, (left, right), names, rules, exits)
         except MatchError as error:
             if error.status != "server_exit" or proc.returncode != 0:
                 raise
@@ -268,6 +288,8 @@ def run_trial(server, match, plan, packages, outputs, state, attempt, scratch, i
     audit = LogAudit(match, rules, plan["sync"], coaches, int(physics[1]))
     result = match_stats(outputs / "match.rcg", outputs / "match.rcl", match, rules, audit=audit)
     return {**result, "physics_seed": int(physics[1]), "player_image": image,
+            "model_warnings_left": model_warnings(outputs / "left.stderr.log"),
+            "model_warnings_right": model_warnings(outputs / "right.stderr.log"),
             "missed_sync_cycles": diagnostics.count("Someone missed a cycle"),
             "type_warnings": diagnostics.count("no_left_of_that_type")}
 

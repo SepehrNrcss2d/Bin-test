@@ -89,7 +89,7 @@ with (folder / "match.rcg").open("w") as rcg, (folder / "match.rcl").open("w") a
             rcg.write(f"(playmode {end} time_over)\n")
         rcg.write(f"(show {cycle} ((b) 0.25 0 0 0) {roster})\n")
     rcg.write(f"(team {end} {' '.join(names)} 1 0)\n")
-    rcl.write(f"{end-1},0\t(referee goal_l_1)\n{end},0\t(referee time_over)\n")
+    rcl.write(f"{end-1},0\t(referee goal_l_1)\n{end},0\t(referee time_up)\n{end},0\t(referee time_over)\n")
 emit(end, 2)
 time.sleep(0.2)
 try:

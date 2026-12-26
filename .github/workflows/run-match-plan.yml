@@ -109,6 +109,8 @@ jobs:
           sudo apt-get install -y --no-install-recommends build-essential cmake ninja-build bison flex libfl-dev libboost-system-dev zlib1g-dev
       - name: ساخت سرور rcssserver 19.0.0
         run: server/build.sh vendor/rcssserver "$RUNNER_TEMP/server-build"
+      - name: کنترل تنظیمات سرور پیش از توزیع، بدون اتصال تیم
+        run: python3 -m tools.verify_rc26 --server "$RUNNER_TEMP/server-build/rcssserver/bin/rcssserver"
       - name: ساخت یک‌بارهٔ محیط مجزای بازیکنان و مربیان
         run: |
           docker build -t bintest-player:rc26 - < server/players.Dockerfile
