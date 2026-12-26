@@ -1,0 +1,70 @@
+name: بازیابی آفلاین نتایج قبلی
+"on":
+  push:
+    branches: [audit/report-recovery]
+    paths: [.github/workflows/verify-report-recovery.yml]
+permissions:
+  contents: read
+  actions: read
+jobs:
+  checks:
+    name: آزمون آفلاین و بررسی ورک‌فلو
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - run: python3 -m unittest discover -s tests -v
+      - run: go run github.com/rhysd/actionlint/cmd/actionlint@v1.7.11 -shellcheck= -pyflakes= .github/workflows/matches.yml .github/workflows/matches-advanced.yml .github/workflows/run-match-plan.yml .github/workflows/verify-report-recovery.yml
+  recover:
+    name: گزارش اجرای ${{ matrix.run_id }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    strategy:
+      fail-fast: false
+      matrix:
+        run_id: ["51859242502", "51859310132"]
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - name: دریافت برنامهٔ اصلی مسابقه
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          name: match-plan
+          path: plan
+          github-token: ${{ github.token }}
+          run-id: ${{ matrix.run_id }}
+      - name: دریافت فایل نتیجهٔ ذخیره‌شده
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          pattern: batch-*
+          path: incoming
+          merge-multiple: false
+          github-token: ${{ github.token }}
+          run-id: ${{ matrix.run_id }}
+      - name: بازسازی گزارش و تطبیق نتیجه
+        run: |
+          test -f incoming/result-m0001.json
+          python3 -m bintest report --plan plan/plan.json --incoming incoming --output report --github-summary "$GITHUB_STEP_SUMMARY"
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+          original = json.loads(Path("incoming/result-m0001.json").read_text())
+          results = json.loads(Path("report/results.json").read_text())
+          assert len(results) == 1 and results[0]["status"] == "ok", results
+          result, = results
+          assert all(result[key] == value for key, value in original.items()), result
+          fields = ("name_left", "name_right", "regulation_goals_left", "regulation_goals_right",
+                    "goals_left", "goals_right", "extra_time_played", "penalties_played",
+                    "penalty_goals_left", "penalty_goals_right", "winner", "decided_by")
+          print("RECOVERED", json.dumps({key: result.get(key) for key in fields}))
+          PY
+      - name: ذخیرهٔ گزارش بازیابی‌شده
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: recovered-match-report-${{ matrix.run_id }}
+          path: report/
+          if-no-files-found: error
+          retention-days: 7
