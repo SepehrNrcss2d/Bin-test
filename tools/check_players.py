@@ -26,6 +26,12 @@ def check_archives(scratch, network):
         test -x ./start
         head -1 ./start | grep -Eq '^#!/bin/(ba)?sh$'
         "$(head -1 ./start | cut -c3-)" -n ./start
+        if test -f data/deep/helios_golie_origin; then
+            # Verify the same open mode as the model loader. Do not write to the file.
+            exec 3<>data/deep/helios_golie_origin
+            test -s data/deep/helios_golie_origin
+            exec 3>&-
+        fi
         for p in "$@"; do
             test -x "$p"
             details=$(ldd "$p" 2>&1) || { echo "$details"; exit 1; }

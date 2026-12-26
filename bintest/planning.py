@@ -139,6 +139,7 @@ def build_plan(inputs, catalog, rule):
 
 def plan_retry(previous, results, catalog, rule):
     require(previous["schema"] == 1, "Unsupported prior plan schema")
+    require(previous.get("engine") != "simple", "تکرار این فرم فقط برای اجراهای موتور استاندارد در دسترس است.")
     require("timing" in previous["rules"] or "timing" not in rule,
             "زمان‌بندی اجرای قبلی متفاوت است. برای جلوگیری از ترکیب نتایج، یک برنامهٔ تازه بسازید.")
     check_rules(previous["rules"], rule)

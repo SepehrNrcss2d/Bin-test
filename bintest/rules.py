@@ -48,6 +48,8 @@ def with_options(base, extra, shootout):
 
 
 def profile_label(plan):
+    if plan.get("engine") == "simple":
+        return "تست ساده"
     rules = plan["rules"]
     extra, shootout = bool(rules["nr_extra_halfs"]), rules["penalty_shoot_outs"]
     if "timing" not in rules:

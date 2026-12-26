@@ -17,7 +17,7 @@ DISMISSAL = re.compile(r"red_card_([lr])_(\d+)")
 
 
 class LogAudit:
-    def __init__(self, match, rules, sync, coaches, physics_seed=None):
+    def __init__(self, match, rules, sync, coaches, physics_seed=None, *, simple=False):
         self.rules = rules
         self.names = (match["name_left"], match["name_right"])
         self.coaches = set(coaches)
@@ -28,6 +28,10 @@ class LogAudit:
             synch_mode=int(sync), nr_extra_halfs=rules["nr_extra_halfs"],
             penalty_shoot_outs=int(rules["penalty_shoot_outs"]),
         )
+        if simple:
+            keys = ("connect_wait", "kick_off_wait", "game_over_wait", "synch_offset")
+            self.expected["server_param"].update({key: rules["timing"][key] for key in keys},
+                                                 half_time=rules["half_time"])
         self.parameters = {}
         self.last = 0
         self.gaps = set()
