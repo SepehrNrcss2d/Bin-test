@@ -12,9 +12,10 @@ from .config import ConfigError
 FLOAT = r"[-+]?(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)(?:[eE][-+]?[0-9]+)?"
 PLAYER = re.compile(r"\(\(([lr]) (\d+)\) (-?\d+) (0x[0-9a-fA-F]+|0)(?=[ )])")
 POSITIONS = re.compile(rf"\(\(([lr]) (\d+)\) (-?\d+) (0x[0-9a-fA-F]+|0) ({FLOAT}) ({FLOAT}) ")
-BALL = re.compile(rf"\(b ({FLOAT}) ({FLOAT}) ")
+BALL = re.compile(rf"(?:\(\(b\)|\(b) ({FLOAT}) ({FLOAT}) ")
 MONITOR = re.compile(r"^\(show (\d+) \(pm (\d+)\) \(tm ([^ ()]+) ([^ ()]+) \d+ \d+")
 RED = 0x80000
+GOALIE = 0x8
 DISCARD = 0x100
 LOST = 0x200
 BEFORE_KICK_OFF = 1
@@ -62,7 +63,7 @@ def choose_ports(official=False):
 
 
 class Monitor:
-    """Read v3 frames and send only lifecycle commands to the local server."""
+    """Observe v3 frames. The server alone controls starts and restarts."""
     def __init__(self, port):
         self.socket = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
         self.socket.bind(("127.0.0.1", 0))
@@ -93,8 +94,3 @@ class Monitor:
             self.peer = addr
             return monitor_frame(value)
         return None
-
-    def kickoff(self):
-        if self.peer is None:
-            raise ConfigError("Monitor is not connected")
-        self.socket.sendto(b"(dispstart)\0", self.peer)

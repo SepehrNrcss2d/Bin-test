@@ -29,18 +29,18 @@ name: اجرای پیشرفتهٔ مسابقات روبوکاپ
         type: number
         default: 4
       seed:
-        description: بذر آغازین نوع بازیکن
+        description: بذر آغازین نوع بازیکن برای fixed و increment
         type: number
         default: 1200
       seed_policy:
-        description: بذر ثابت یا افزایش بذر در هر بازی
+        description: بذر نوع بازیکن (server مانند مسابقات جهانی)
         type: choice
-        options: [fixed, increment]
-        default: increment
+        options: [server, fixed, increment]
+        default: server
       sync:
-        description: اجرای همگام برای تیم‌های سازگار
+        description: اجرای همگام آزمایشی (برای شرایط جهانی خاموش بماند)
         type: boolean
-        default: true
+        default: false
       swap:
         description: جابه‌جایی سمت چپ و راست تیم‌ها
         type: boolean

@@ -1,0 +1,57 @@
+name: بررسی آفلاین رانر ۲۰۲۶
+"on":
+  push:
+    branches: [audit/runner-rc26]
+permissions:
+  contents: read
+jobs:
+  recordings:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - run: python3 -m unittest discover -s tests -v
+      - name: تطبیق ضبط‌های رسمی و خروجی تحلیلگر
+        run: |
+          set -euo pipefail
+          root="https://raw.githubusercontent.com/rcsoccersim/RoboCup2026/b1e22ba4aedcb78e5c776024c9e68d57229954d2"
+          mkdir -p logs/{GroupA,Finals}
+          while read -r sha path; do
+            curl -fsSL --retry 3 --max-time 60 "$root/$path" -o "$path"
+            test "$(git hash-object "$path")" = "$sha"
+          done <<'RECORDS'
+          6845d1b835ba6803bcc124682970456ee5d078e2 logs/Finals/202607050025-FRA-UNIted_0_4-vs-NexusPrime_0_2.rcg.gz
+          03c54eb412ff8f05ceb4349f483b566db9da44ea logs/Finals/202607050025-FRA-UNIted_0_4-vs-NexusPrime_0_2.rcl.gz
+          b151109560eea1bba71c34df2b38208ffb69fcbc logs/Finals/202607050042-FRA-UNIted_1-vs-Oxsy_0.rcg.gz
+          f982b12c76fd6db418cb4948111d24683b680c42 logs/Finals/202607050042-FRA-UNIted_1-vs-Oxsy_0.rcl.gz
+          e6521e56003c22e5716775bf50568e0dfe50def0 logs/Finals/202607050054-FRA-UNIted_0-vs-Easter_4.rcg.gz
+          eefc5b5b9bc4a6f40e26c763abd77128ee872e90 logs/Finals/202607050054-FRA-UNIted_0-vs-Easter_4.rcl.gz
+          5e09aa7bd5fd0cc53c36bec4fa87182c73173b3b logs/Finals/202607050107-Easter_1_2-vs-ITAndroids_1_3.rcg.gz
+          f6631ec8107adb2b5b3a4526a04726816b7fa83f logs/Finals/202607050107-Easter_1_2-vs-ITAndroids_1_3.rcl.gz
+          d9f20f079dd8eea9a49442967bd852dc1c81bfd1 logs/Finals/202607050125-ITAndroids_1-vs-RoboCIn_0.rcg.gz
+          041b4ccb836e8306f2e25cc8a8e114cb772b7867 logs/Finals/202607050125-ITAndroids_1-vs-RoboCIn_0.rcl.gz
+          b65edbb6f0550c170b2c3befb8fd5331533b54b3 logs/Finals/202607050138-ITAndroids_0-vs-TitasDaRobotica_1.rcg.gz
+          186ad8238b1c51e8d17b9eae2cc8f33c1989055f logs/Finals/202607050138-ITAndroids_0-vs-TitasDaRobotica_1.rcl.gz
+          db67971c8ac02787b04a2215e4e52e5cf47d7c8d logs/Finals/202607050150-TitasDaRobotica_0_2-vs-HELIOS2026_0_3.rcg.gz
+          37876efb7b745f73488e4643fc9437a2310e6807 logs/Finals/202607050150-TitasDaRobotica_0_2-vs-HELIOS2026_0_3.rcl.gz
+          0e6728b76b7353ba2bef5922c45cfea9c7ab0289 logs/Finals/202607050404-HELIOS2026_0-vs-YuShan2026_1.rcg.gz
+          2b9c33cc9b5161a6ff5a105780a63239f59603e3 logs/Finals/202607050404-HELIOS2026_0-vs-YuShan2026_1.rcl.gz
+          efcd5b6d41515e61b66d7f21bd25e4e516c18cbd logs/GroupA/202607020305-ITAndroids_0-vs-HELIOS2026_1.rcg.gz
+          79959cce355ab7c6063432ab20edf691c2995de6 logs/GroupA/202607020305-ITAndroids_0-vs-HELIOS2026_1.rcl.gz
+          RECORDS
+          python3 -m tools.verify_rc26 --records logs
+      - run: go run github.com/rhysd/actionlint/cmd/actionlint@v1.7.11 -shellcheck= -pyflakes= .github/workflows/*.yml
+  containers:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - name: کنترل بسته‌ها و ارتباط شبکه با فرستنده‌های ساختگی
+        run: |
+          docker build -t bintest-player:rc26 - < server/players.Dockerfile
+          python3 -m tools.check_players
+          test -z "$(docker network ls -q --filter name=bintest-)"

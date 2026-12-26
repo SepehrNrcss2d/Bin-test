@@ -86,9 +86,9 @@ run-name: اجرای دستی مسابقات روبوکاپ
         type: boolean
         default: true
       sync:
-        description: اجرای همگام
+        description: اجرای همگام آزمایشی (برای شرایط جهانی خاموش بماند)
         type: boolean
-        default: true
+        default: false
       dry_run:
         description: پیش‌نمایش بدون اجرای مسابقه
         type: boolean

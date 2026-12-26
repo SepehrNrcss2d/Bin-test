@@ -47,6 +47,16 @@ def with_options(base, extra, shootout):
     return rule
 
 
+def profile_label(plan):
+    rules = plan["rules"]
+    extra, shootout = bool(rules["nr_extra_halfs"]), rules["penalty_shoot_outs"]
+    if "timing" not in rules:
+        return "تنظیمات پیشین"
+    if plan["sync"] or plan["type_seed_policy"] != "server" or extra != shootout:
+        return "تنظیمات سفارشی"
+    return "حذفی ۲۰۲۶" if extra else "گروهی ۲۰۲۶"
+
+
 def check_rules(candidate, base):
     require(isinstance(candidate, dict), "Invalid server rules")
     exact = with_options(base, bool(candidate.get("nr_extra_halfs")),

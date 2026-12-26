@@ -72,6 +72,8 @@ def main():
     plan.add_argument("--github-output", type=Path)
     run = commands.add_parser("run")
     run.add_argument("--server", required=True, type=Path)
+    run.add_argument("--isolate-players", action="store_true",
+                     help="Run each official entrypoint in the Ubuntu 24.04 player image")
     run.add_argument("--plan", required=True, type=Path)
     run.add_argument("--batch", required=True)
     run.add_argument("--output", required=True, type=Path)
@@ -104,7 +106,8 @@ def main():
         recipe = read_json(args.plan)
         require(args.batch in batches(recipe), "Unknown batch ID")
         check_rules(recipe["rules"], read_json(RULES))
-        return 2 if run_batch(server, recipe, args.batch, ROOT, args.output) else 0
+        return 2 if run_batch(server, recipe, args.batch, ROOT, args.output,
+                              isolate_players=args.isolate_players) else 0
     elif args.action == "report":
         invalid = aggregate(read_json(args.plan), args.incoming, args.output)
         if args.github_summary:

@@ -122,7 +122,7 @@ class PeriodTests(unittest.TestCase):
             with self.subTest(settings=settings), self.assertRaises(ConfigError):
                 match_stats(self.rcg, self.rcl, DETAILS, with_options(self.base, *settings))
 
-    def test_monitor_sends_kickoffs_for_extra_halves(self):
+    def test_monitor_never_overrides_server_even_in_extra_time(self):
         monitor = Mock()
         names = ("Alpha", "Beta")
         monitor.frame.side_effect = [
@@ -133,4 +133,4 @@ class PeriodTests(unittest.TestCase):
         server = Mock()
         server.poll.return_value = None
         play_periods(monitor, server, (), names, with_options(self.base, True, True))
-        self.assertEqual(monitor.kickoff.call_count, 4)
+        monitor.kickoff.assert_not_called()

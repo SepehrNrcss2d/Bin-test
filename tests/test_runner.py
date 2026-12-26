@@ -19,6 +19,7 @@ class OfflineRunner(unittest.TestCase):
         self.server = self.root / "stub-server"
         shutil.copyfile(fixtures / "fake_server.py", self.server)
         self.server.chmod(0o755)
+        shutil.copyfile(RULES.with_name("rc26-reference.json"), self.root / "rc26-reference.json")
         self.catalog = {}
         for key in ("alpha", "beta"):
             package = self.root / f"teams/packages/{key}.zip"
