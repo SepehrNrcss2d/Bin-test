@@ -1,0 +1,62 @@
+name: عیب‌یابی اجرای تیم‌ها
+"on":
+  push:
+    branches: [audit/bin-repair-2026]
+permissions:
+  contents: read
+  actions: read
+jobs:
+  diagnose:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 17
+    strategy:
+      fail-fast: false
+      matrix:
+        opponent: [itandroids, nexusprime]
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          name: server-linux-x86_64
+          path: runtime
+          github-token: ${{ github.token }}
+          run-id: 51891346448
+      - run: |
+          tar -xzf runtime/rcssserver-linux-x86_64.tar.gz -C runtime
+          docker load -i runtime/players.tar.gz
+          mkdir -p trace
+          chmod 1777 trace
+          g++ -O2 -shared -fPIC .github/diagnose-throw.cpp -o runtime/trace.so -ldl
+          cat <<'DOCKER' | docker build -t bintest-player:rc26 -f - runtime
+          FROM bintest-player:rc26
+          COPY trace.so /opt/trace.so
+          ENV LD_PRELOAD=/opt/trace.so
+          DOCKER
+          python3 - <<'PY'
+          import json,os
+          from pathlib import Path
+          p=Path("bintest/isolation.py")
+          s=p.read_text()
+          s=s.replace('"--label", f"bintest.trial', '"--mount", "type=bind,src="+str(__import__("pathlib").Path("trace").resolve())+",dst=/probe", "--label", f"bintest.trial')
+          p.write_text(s)
+          Path("inputs.json").write_text(json.dumps(dict(mode="single",team_a="yushan2026",team_b=os.environ["OPPONENT"],retries=0,logs="all",penalties=True)))
+          PY
+          python3 -m bintest plan --inputs inputs.json --output plan.json
+          python3 -m bintest run --isolate-players --server runtime/rcssserver/bin/rcssserver --plan plan.json --batch b001 --output incoming
+        env:
+          OPPONENT: ${{ matrix.opponent }}
+      - name: چاپ علت توقف
+        if: always()
+        run: |
+          find trace -type f -print -exec cat {} \;
+          cat incoming/result-m0001.json
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: always()
+        with:
+          name: logs-${{ matrix.opponent }}
+          path: |
+            trace
+            incoming
+          retention-days: 7
