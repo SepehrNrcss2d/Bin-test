@@ -51,7 +51,8 @@ def check_transport(scratch, network):
                         'test "$ip" = "$1" && test "$num" = "$3" || exit 1\n'
                         'test "$pp:$cp:$run_path" = "6000:6002:."\n'
                         f'exec 3<>"/dev/udp/$1/{port}"\necho "$3" >&3\n'
-                        'read -r -t 4 reply <&3\ntest "$reply" = ok\necho ack >&3\nexec sleep 65\n')
+                        # Bash read consumes one byte at a time, and UDP discards the rest.
+                        'read -r -t 4 -N 1 reply <&3\ntest "$reply" = Y\necho ack >&3\nexec sleep 65\n')
         stub.chmod(0o755)
         spec = dict(launcher="robocup_player", args=[], libraries=[], executables=[],
                     workdir=".", start="start")
@@ -71,8 +72,9 @@ def check_transport(scratch, network):
                         assert int(payload) == n and all(p.poll() is None for p in groups)
                         starts.append(time.monotonic())
                         addresses.add(addr[0])
-                        sock.sendto(b"ok\n", addr)
-                        assert sock.recvfrom(1024) == (b"ack\n", addr)
+                        sock.sendto(b"Y", addr)
+                        response = sock.recvfrom(1024)
+                        assert response == (b"ack\n", addr), (side, n, response)
                 assert len(addresses) == 24
                 print("UDP stub: 24 independent slots with replies, first-to-last seconds",
                       round(starts[-1] - starts[0], 2))
