@@ -105,6 +105,18 @@ def wait_for_roster(server, log, names, coaches, timeout):
     raise MatchError("startup_timeout", "Missing players or coaches in the simple test")
 
 
+def collect_logs(container, outputs):
+    # Docker's filesystem copy cannot see the running container's tmpfs.
+    with (outputs / "log-copy.stderr.log").open("ab") as errors:
+        for suffix in ("rcg", "rcl"):
+            path = outputs / f"match.{suffix}"
+            with path.open("wb") as stream:
+                copied = subprocess.run(["docker", "exec", container, "cat", f"/tmp/{path.name}"],
+                                        stdout=stream, stderr=errors, timeout=30, check=False)
+            if copied.returncode:
+                path.unlink()
+
+
 def run_trial(server, match, plan, packages, outputs, _state, _attempt, scratch):
     rules = plan["rules"]
     sync = match["sync"]
@@ -141,9 +153,7 @@ def run_trial(server, match, plan, packages, outputs, _state, _attempt, scratch)
             raise MatchError("match_timeout", "rcssserver did not finish in time") from error
         finally:
             # Preserve whatever the server wrote before cleanup, including failed matches.
-            for suffix in ("rcg", "rcl"):
-                subprocess.run(["docker", "cp", f"{container}:/tmp/match.{suffix}", outputs],
-                               capture_output=True, timeout=15, check=False)
+            collect_logs(container, outputs)
 
     banner = log.read_text(encoding="utf-8", errors="replace")
     if "Waiting too long for clients!" in banner:
@@ -155,6 +165,8 @@ def run_trial(server, match, plan, packages, outputs, _state, _attempt, scratch)
     score = re.findall(r"(?m)^[ \t]*Score: (\d+) - (\d+)[ \t]*$", banner)
     teams = re.findall(r"(?m)^[ \t]*'([^']+)' vs '([^']+)'[ \t]*$", banner)
     require(score and teams and teams[-1] == names, "Missing or unexpected server scoreboard")
+    require(all((outputs / f"match.{suffix}").is_file() for suffix in ("rcg", "rcl")),
+            "Missing match logs from the simple test container")
     audit = LogAudit(match, rules, sync, coaches, int(seed[1]), simple=True)
     stats = match_stats(outputs / "match.rcg", outputs / "match.rcl", match, rules, audit=audit)
     require((stats["goals_left"], stats["goals_right"]) == tuple(map(int, score[-1])),
@@ -170,10 +182,12 @@ def run_trial(server, match, plan, packages, outputs, _state, _attempt, scratch)
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--inputs", required=True, type=Path)
-    parser.add_argument("--server", required=True, type=Path)
+    parser.add_argument("--server", type=Path)
     parser.add_argument("--output", required=True, type=Path)
     parser.add_argument("--plan-only", action="store_true")
     args = parser.parse_args()
+    if not args.plan_only and args.server is None:
+        parser.error("--server is required for running matches")
     inputs = read_json(args.inputs)
     plan = simple_plan(inputs.get("inputs", inputs), load_catalog(ROOT / "teams/catalog.json"))
     output = args.output.resolve()

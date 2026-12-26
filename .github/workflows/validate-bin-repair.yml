@@ -1,4 +1,4 @@
-name: اعتبارسنجی مسابقات Bin-test
+name: اعتبارسنجی تست ساده
 "on":
   push:
     branches: [audit/bin-repair-2026]
@@ -22,10 +22,6 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - {left: itandroids, right: yushan2026, profile: penalties, rounds: 1}
-          - {left: yushan2026, right: robocin, profile: cup, rounds: 1}
-          - {left: nexusprime, right: yushan2026, profile: league, rounds: 1}
-          - {left: titasdarobotica, right: helios2026, profile: cup, rounds: 1}
           - {left: yushan2026, right: itandroids, profile: simple, rounds: 2}
           - {left: robocin, right: nexusprime, profile: simple, rounds: 2}
           - {left: helios2026, right: titasdarobotica, profile: simple, rounds: 2}

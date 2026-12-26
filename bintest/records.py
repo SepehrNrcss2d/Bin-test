@@ -157,7 +157,7 @@ def inspect_rcg(path, audit=None):
                     saw_roster = True
     require(terminal is not None and latest_show >= terminal and scores and scores[-1][0] >= terminal,
             "The RCG is incomplete (missing full-time mode, final frame or scoreboard)")
-    require(saw_roster or (audit and audit.last), "The RCG has no live player state")
+    require(saw_roster, "The RCG has no live player state")
     require(max(max_missing_streak.values(), default=0) < 10, "A player was absent for 10 consecutive live frames")
     return terminal, scores, possession
 
