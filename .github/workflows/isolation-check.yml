@@ -5,6 +5,9 @@ name: کنترل جداسازی بدون مسابقه
     paths:
       - '.github/workflows/isolation-check.yml'
       - 'server/isolated.Dockerfile'
+      - 'server/prepare-isolated.sh'
+      - 'server/build.sh'
+      - 'tools/check_empty_server.py'
       - 'bintest/sandbox.py'
       - 'tools/check_selection.py'
       - 'bintest/selective.py'
@@ -19,7 +22,7 @@ jobs:
   check:
     if: github.repository_id == '1510666926' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
-    timeout-minutes: 8
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
         with:
@@ -30,3 +33,13 @@ jobs:
           python3 -m unittest discover -s tests -p test_selective.py
           python3 -m tools.refresh_selection
           python3 -m tools.check_selection
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          repository: rcsoccersim/rcssserver
+          ref: ce870013f2c6b31b9e93774abb2822c2f346c287
+          path: vendor/rcssserver
+          persist-credentials: false
+      - name: کنترل راه‌اندازی هر دو پروفایل، بدون حضور تیم
+        run: |
+          bash server/prepare-isolated.sh
+          python3 -m tools.check_empty_server "$RUNNER_TEMP/build/rcssserver"

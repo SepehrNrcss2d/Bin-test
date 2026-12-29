@@ -1,16 +1,18 @@
 """Non-sensitive tests only. Never fetch a real package or call the simulator."""
 from pathlib import Path
 import hashlib
+import io
+import os
 import json
 import tempfile
 import unittest
 from unittest.mock import patch
 
-from bintest.config import ConfigError, REPO, read_json
-from bintest.isolated import command, safe_result
+from bintest.config import ConfigError, REPO, read_json, write_json
+from bintest.isolated import command, safe_result, run
 from bintest.selection import (ENGINES, MODES, GROUPS, LOCK, REPORTS, make_plan,
                                options, selected_specs)
-from bintest.selective import download, trusted
+from bintest.selective import ARCHIVE_ID, OWNER_ID, NoRedirect, download, github_reader, trusted
 from tools.refresh_selection import projection
 
 FORM=dict(mode=MODES[1],engine=ENGINES[0],selection=GROUPS[0],report=REPORTS[0],
@@ -104,6 +106,74 @@ class SelectiveTests(unittest.TestCase):
                 self.assertIn('TD_OPPONENT_DIR=/team/history',args)
                 self.assertNotIn('ARCHIVE_READER',' '.join(args))
                 self.assertEqual(args[-1],match['name_left'])
+
+    def test_reject_wrong_repository_and_redirect(self):
+        origin = dict(id=ARCHIVE_ID, private=True, visibility='private',
+                      owner=dict(id=OWNER_ID, login=REPO.split('/')[0]),
+                      full_name=REPO.split('/')[0]+'/Fixture')
+        self.assertIsNone(NoRedirect().redirect_request(None,None,0,None,None,None))
+        def fake_open(req,timeout):
+            data=io.BytesIO(json.dumps(meta).encode())
+            data.status=200
+            data.geturl=lambda:req.full_url
+            return data
+        with patch('urllib.request.build_opener') as opener:
+            opener.return_value.open.side_effect=fake_open
+            # Dummy non-credential, network transport replaced above.
+            sample='github'+'_pat'+'_test'
+            for change in (dict(private=False),dict(id=0),dict(visibility='public'),
+                           dict(owner={'id':0}),dict(full_name='../other')):
+                meta=origin|change
+                with self.assertRaises(ConfigError):
+                    github_reader(sample)
+            meta=origin
+            reader=github_reader(sample)
+            with self.assertRaises(ConfigError):
+                reader('../file',20)
+
+    def test_series_uses_one_tree_per_identity_and_stops_on_failure(self):
+        opt=options(FORM|dict(games=3))
+        teams={k:dict(name=k,label=k,launcher='team_client',sha256='0'*64) for k in opt['ids']}
+        def paths(opt,teams,root):
+            folders={k:root/k for k in teams}
+            for p in folders.values():
+                p.mkdir()
+            return folders
+        def fake_play(server,match,plan,dirs,logs,label):
+            if match['game']==1:
+                for k,root in dirs.items():
+                    (root/'marker').write_text(k)
+                (logs/'raw').write_text('private')
+                seen.append((match['left'],logs,dirs))
+                return {}
+            self.assertEqual(match['game'],2)
+            self.assertNotEqual(seen[0][0],match['left'])
+            self.assertFalse(seen[0][1].exists())
+            for k,root in dirs.items():
+                self.assertEqual((root/'marker').read_text(),k)
+            raise ConfigError('interrupted sample')
+        seen=[]
+        with tempfile.TemporaryDirectory() as work:
+            folder=Path(work)/'isolated-input'
+            write_json(folder/'selected.json',teams)
+            server=Path(work)/'runtime/rcssserver/bin/rcssserver'
+            server.parent.mkdir(parents=True)
+            server.touch()
+            with (patch.dict(os.environ,dict(RUNNER_TEMP=work,GITHUB_RUN_ID='1',SERIES='1'),clear=True),
+                  patch('bintest.isolated.trusted',return_value=True),
+                  patch('bintest.isolated.event_options',return_value=opt),
+                  patch('bintest.isolated.prepare',side_effect=paths),
+                  patch('bintest.isolated.play',side_effect=fake_play) as play,
+                  patch('bintest.isolated.safe_result',return_value={}),
+                  patch('bintest.isolated.publish') as publish,
+                  patch('os.umask')):
+                for _ in range(2):
+                    with self.assertRaisesRegex(ConfigError,'interrupted sample'):
+                        run()
+                    self.assertTrue(all(not p.exists() for p in seen[-1][2].values()))
+                self.assertEqual(play.call_count,4)
+                self.assertNotEqual(seen[0][2],seen[1][2])
+                publish.assert_not_called()
 
     def test_public_allowlist(self):
         m=dict(game=1,left='a',right='b')

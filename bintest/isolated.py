@@ -173,17 +173,21 @@ def launch(stack,node,match,side,plan,logs,simple):
     return stack.enter_context(process_group(supervisor+cmd,logs,process_environment(),logs/(side+'.log')))
 
 
+def server_command(node, rules, match, sync):
+    params=server_arguments(Path('/opt/rcssserver/bin/rcssserver'),rules,match,sync,PORTS,Path('/tmp'))
+    return ['docker','exec','-e','RCSS_CONF_DIR=/tmp/rcss','--workdir','/tmp',
+            node,'stdbuf','-oL','-eL',*params]
+
+
 def play(server,match,plan,dirs,logs,label):
     simple=plan.get('engine')=='simple'
     sync=match.get('sync',plan['sync'])
     names=(match['name_left'],match['name_right'])
     rules=plan['rules']
-    params=server_arguments(Path('/opt/rcssserver/bin/rcssserver'),rules,match,sync,PORTS,Path('/tmp'))
     banner=logs/'server.log'
     with sandboxes(server,{s:dirs[match[s]] for s in SIDES},label) as nodes, ExitStack() as stack:
         start=time.monotonic()
-        server_cmd=['docker','exec','-e','RCSS_CONF_DIR=/tmp/rcss','--workdir','/tmp',
-                    nodes['server'],'stdbuf','-oL','-eL',*params]
+        server_cmd=server_command(nodes['server'],rules,match,sync)
         game=stack.enter_context(process_group(server_cmd,logs,process_environment(),banner))
         if simple:
             time.sleep(1)
