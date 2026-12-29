@@ -16,6 +16,7 @@ from bintest.isolated import command, safe_result, run
 from bintest.selection import (EMPTY, ENGINES, MODES, GROUPS, LOCK, REPORTS, make_plan,
                                options, selected_specs, team_ids)
 from bintest.selective import ARCHIVE_ID, OWNER_ID, NoRedirect, download, github_reader, trusted
+from tools.check_selection import check_download
 from tools.refresh_selection import WORKFLOW, projection, render
 
 FORM=dict(mode=MODES[1],engine=ENGINES[0],selection=GROUPS[0],report=REPORTS[0],
@@ -245,6 +246,29 @@ class SelectiveTests(unittest.TestCase):
             reader=github_reader(sample)
             with self.assertRaises(ConfigError):
                 reader('../file',20)
+
+    def test_public_check_scopes_job_header_to_public_repo(self):
+        body = (LOCK.parent/'catalog.json').read_bytes()
+        oid = hashlib.sha1(b'blob %d\0'%len(body)+body).hexdigest()
+        urls = ['https://api.github.com/repositories/1510666926',
+                f'https://api.github.com/repos/{REPO}/git/blobs/{oid}']
+        seen = []
+        def fake_open(req,timeout):
+            self.assertNotIn('PUBLIC_CHECK_TOKEN', os.environ)
+            self.assertEqual(req.full_url, urls[len(seen)])
+            self.assertIn('Authorization', req.unredirected_hdrs)
+            self.assertNotIn('Authorization', req.headers)
+            data = io.BytesIO(body if seen else json.dumps(dict(full_name=REPO,private=False)).encode())
+            data.status = 200
+            data.geturl = lambda: req.full_url
+            seen.append(req.full_url)
+            return data
+        with patch.dict(os.environ, {'PUBLIC_CHECK_TOKEN':'fixture'}, clear=True), \
+             patch('urllib.request.build_opener') as opener:
+            opener.return_value.open.side_effect=fake_open
+            check_download()
+            self.assertEqual(seen, urls)
+            self.assertNotIn('PUBLIC_CHECK_TOKEN', os.environ)
 
     def test_series_uses_one_tree_per_identity_and_stops_on_failure(self):
         opt=options(FORM|dict(games=3))

@@ -1,6 +1,7 @@
 """Non-sensitive integration check on the public catalog only, without team binaries."""
 import hashlib
 import json
+import os
 from pathlib import Path
 import tempfile
 import time
@@ -15,11 +16,18 @@ from bintest.sandbox import sandboxes,SIDES
 
 
 def check_download():
+    # Hosted runners can share a depleted anonymous API quota. This is the
+    # job's read-only token for the public repo, never an archive credential.
+    token = os.environ.pop('PUBLIC_CHECK_TOKEN', '')
     opener = urllib.request.build_opener(urllib.request.ProxyHandler({}),NoRedirect())
     def get(path, media):
-        req=urllib.request.Request('https://api.github.com/'+path,
+        url='https://api.github.com/'+path
+        req=urllib.request.Request(url,
             headers={'User-Agent':'Bin-test checks','Accept':'application/vnd.github.'+media})
+        if token:
+            req.add_unredirected_header('Authorization', 'Bearer '+token)
         with opener.open(req,timeout=25) as response:
+            require(response.status==200 and response.geturl()==url, 'unexpected public endpoint')
             return response.read(131072)
     meta=json.loads(get('repositories/1510666926','v3+json'))
     require(meta['full_name']==REPO and not meta['private'],'public repo')
