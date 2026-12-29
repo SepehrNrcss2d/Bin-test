@@ -1,0 +1,22 @@
+name: کنترل جداسازی بدون مسابقه
+"on":
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/isolation-check.yml'
+      - 'server/isolated.Dockerfile'
+      - 'bintest/sandbox.py'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  check:
+    if: github.repository_id == '1510666926' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - run: docker build -t bintest-isolated:1 - < server/isolated.Dockerfile
+      - run: python3 -m bintest.sandbox
