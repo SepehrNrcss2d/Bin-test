@@ -2,9 +2,11 @@
 from __future__ import annotations
 
 import json
+import os
 import re
-from .config import ROOT, ID, RULES, bounded_int, read_json, require, load_catalog
-from .planning import as_boolean, build_plan
+import sys
+from .config import ConfigError, ROOT, ID, RULES, bounded_int, read_json, require, load_catalog
+from .planning import MAX_CONTINUOUS, as_boolean, build_plan
 from .simple import simple_plan
 
 LOCK = ROOT / 'teams/selection.json'
@@ -14,6 +16,21 @@ REPORTS = ('نتیجه و آمار','فقط نتیجه')
 GROUPS = ('فهرست مشترک','نسخه و حریف','دو نسخه')
 EMPTY = 'انتخاب نشده'
 LABEL = re.compile(r'[A-Za-z0-9][A-Za-z0-9 _+-]{0,62}')
+PAIR = ('first', 'second')
+LEGACY_PAIRS = {GROUPS[1]: ('home_version', 'rival'),
+                GROUPS[2]: ('home_version', 'other_version')}
+LEGACY_FIELDS = frozenset(k for pair in LEGACY_PAIRS.values() for k in pair)
+FIELDS = {'mode', 'engine', 'report', 'selection', 'games', 'series', 'parallel',
+          'swap', 'knockout', 'half_time', *PAIR, *LEGACY_FIELDS}
+
+
+class FormError(ConfigError):
+    """Public messages must use fixed text, never raw event data."""
+
+
+def check_input(ok, message):
+    if not ok:
+        raise FormError(message)
 
 
 def validate_lock(lock):
@@ -26,38 +43,73 @@ def validate_lock(lock):
                 and row['group'] in ('td','official'), 'bad public selection')
 
 
+def team_ids(values, teams):
+    group = values.get('selection')
+    check_input(group in GROUPS, 'محدودیت ترکیب تیم‌ها را از فهرست فرم انتخاب کنید.')
+    # All three modes now use the same two fields. Archived grouped events
+    # remain readable, but a second source of team choices is never ignored.
+    def filled(key):
+        return values.get(key, EMPTY) not in ('', EMPTY)
+
+    pair = PAIR
+    if any(filled(key) for key in LEGACY_FIELDS):
+        check_input(not any(filled(key) for key in PAIR),
+                    'فیلدهای فرم قدیمی و جدید با هم ارسال شده‌اند. فرم را دوباره باز کنید و فقط دو تیم را انتخاب کنید.')
+        pair = LEGACY_PAIRS.get(group)
+        check_input(pair and not any(filled(k) for k in LEGACY_FIELDS.difference(pair)),
+                    'فیلدهای دسته‌بندی با روش انتخاب سازگار نیستند. در فرم جدید فقط تیم اول و دوم را تعیین کنید.')
+    by_label = {row['label']: key for key, row in teams.items()}
+
+    def resolve(field, title):
+        check_input(field in values, f'فیلد «{title}» به برنامه نرسید. از Run workflow روی main فرم تازه باز کنید.')
+        check_input(filled(field), f'«{title}» انتخاب نشده است. نام تیم را از فهرست انتخاب کنید.')
+        label = values[field]
+        check_input(isinstance(label, str) and label in by_label,
+                    f'نام «{title}» در فهرست مجاز نیست. فرم را تازه کنید و نام را از فهرست انتخاب کنید.')
+        return by_label[label]
+
+    a = resolve(pair[0], 'تیم اول')
+    b = resolve(pair[1], 'تیم دوم')
+    check_input(a != b, 'دو تیم یکسان هستند. برای تیم دوم نام دیگری را انتخاب کنید.')
+    kinds = (teams[a]['group'], teams[b]['group'])
+    check_input('td' in kinds, 'برای دو حریف رسمی از «اجرای دستی» یا «تست ساده» استفاده کنید. این فرم حداقل یک MyTD می‌خواهد.')
+    if group == GROUPS[1]:
+        check_input(kinds == ('td', 'official'),
+                    'در «نسخه و حریف»، تیم اول باید MyTD و تیم دوم حریف رسمی باشد. برای ترتیب معکوس «فهرست مشترک» را انتخاب کنید.')
+    if group == GROUPS[2]:
+        check_input(kinds == ('td', 'td'), 'در «دو نسخه» باید دو MyTD متفاوت انتخاب کنید.')
+    return a, b
+
+
 def options(values):
+    check_input(isinstance(values, dict) and not set(values).difference(FIELDS),
+                'ساختار ورودی ناشناخته است. فرم جدید را روی main باز کنید.')
     lock = read_json(LOCK)
     validate_lock(lock)
     teams = lock['teams']
-    slots = {'first':None, 'second':None, 'home_version':'td', 'other_version':'td','rival':'official'}
-    choice = {}
-    for slot,group in slots.items():
-        label = values.get(slot,EMPTY)
-        if label == EMPTY:
-            continue
-        keys = [k for k,t in teams.items() if t['label']==label and (not group or group==t['group'])]
-        require(len(keys)==1,'choose from approved list')
-        choice[slot]=keys[0]
-    group = values['selection']
-    require(group in GROUPS,'selection type')
-    pair = (('first','second'),('home_version','rival'),('home_version','other_version'))[GROUPS.index(group)]
-    require(set(choice)==set(pair) and len(set(choice.values()))==2,'choose exactly two distinct teams')
-    ids = tuple(choice[k] for k in pair)
-    require(any(teams[k]['group']=='td' for k in ids), 'use the public forms for two official teams')
-    require(values['mode'] in MODES and values['engine'] in ENGINES and values['report'] in REPORTS,'bad choice')
-    result = dict(ids=ids, mode=values['mode'], engine=values['engine'], report=values['report'],
-                  games=bounded_int(values['games'],'games',1,1024),
-                  series=bounded_int(values['series'],'series',1,256),
-                  parallel=bounded_int(values['parallel'],'parallel',1,20),
-                  swap=as_boolean(values['swap'],'swap'),
-                  knockout=as_boolean(values['knockout'],'knockout'),
-                  half=bounded_int(values['half_time'],'half',1,32767))
+    ids = team_ids(values, teams)
+    check_input(values.get('mode') in MODES, 'نوع اجرا را از فهرست انتخاب کنید.')
+    check_input(values.get('engine') in ENGINES, 'موتور را از فهرست انتخاب کنید.')
+    check_input(values.get('report') in REPORTS, 'نوع خروجی را از فهرست انتخاب کنید.')
+    result = dict(ids=ids, mode=values['mode'], engine=values['engine'], report=values['report'])
+    for field, title, maximum in [('games', 'تعداد بازی', 1024), ('series', 'تعداد سری', 256),
+                                  ('parallel', 'سقف اجرای هم‌زمان', 20), ('half_time', 'طول نیمه', 32767)]:
+        try:
+            result['half' if field == 'half_time' else field] = bounded_int(values.get(field), field, 1, maximum)
+        except ConfigError:
+            raise FormError(f'{title} باید عدد صحیح بین 1 و {maximum} باشد.') from None
+    for field, title in [('swap', 'تعویض سمت'), ('knockout', 'وقت اضافه و پنالتی')]:
+        try:
+            result[field] = as_boolean(values.get(field), field)
+        except ConfigError:
+            raise FormError(f'گزینهٔ «{title}» را روشن یا خاموش کنید.') from None
     simple = result['engine']==ENGINES[1]
-    require(not (simple and result['knockout']), 'knockout requires standard engine')
-    require(simple or result['half']==300,'standard engine uses 300 s')
+    check_input(not (simple and result['knockout']), 'برای تست ساده، وقت اضافه و پنالتی را خاموش کنید.')
+    check_input(simple or result['half']==300, 'در حالت استاندارد، طول نیمه را روی ۳۰۰ ثانیه بگذارید.')
     if result['mode']==MODES[0]:
-        require(result['series']==result['games']==1, 'one access check only')
+        check_input(result['series']==result['games']==1, 'برای کنترل بدون مسابقه، تعداد سری و بازی در هر سری را هر دو ۱ بگذارید.')
+    check_input(simple or result['games'] <= MAX_CONTINUOUS,
+                f'در موتور استاندارد حداکثر {MAX_CONTINUOUS} بازی متوالی در هر سری مجاز است.')
     # Budget one job per independent series. Reuse the stock planner with no retries.
     preview = {k:{'label':teams[k]['label'],'name':teams[k]['label'] if teams[k]['group']=='td'
                   else 'Official','sha256':'0'*64} for k in ids}
@@ -80,8 +132,8 @@ def make_plan(opt, teams):
                                extra_time=opt['knockout'],penalties=opt['knockout']),
                           teams,read_json(RULES))
     rules = plan['rules']
-    require(opt['games']*(rules['startup_timeout']+rules['match_timeout']+45) <= 330*60,
-            'series exceeds runner time budget')
+    check_input(opt['games']*(rules['startup_timeout']+rules['match_timeout']+45) <= 330*60,
+                'زمان سری از ظرفیت اجرا بیشتر است. تعداد بازی یا طول نیمهٔ تست ساده را کاهش دهید.')
     plan.update(retention=14,logs='summary')
     return plan
 
@@ -112,13 +164,36 @@ def selected_specs(opt,index,lock):
 
 
 def event_options():
-    import os
-    return options(read_json(os.environ['GITHUB_EVENT_PATH'])['inputs'])
+    event = read_json(os.environ['GITHUB_EVENT_PATH'])
+    check_input(isinstance(event, dict) and 'inputs' in event, 'ورودی اجرای دستی دریافت نشد. فرم را از روی main اجرا کنید.')
+    return options(event['inputs'])
+
+
+def main():
+    try:
+        opt = event_options()
+    except FormError as exc:
+        print(f'::error title=ورودی فرم::{exc}', file=sys.stderr)
+        return 1
+    except (OSError, KeyError, TypeError, ValueError):
+        print('::error title=بررسی فرم::رویداد، فهرست تیم‌ها یا برنامهٔ اجرا معتبر نیست. نسخهٔ فرم و فهرست را بررسی کنید.', file=sys.stderr)
+        return 1
+    # Only public, validated IDs, fixed choices and bounded integers are shown
+    # before the owner reviews the deployment. Never dump the dispatch payload.
+    a, b = opt['ids']
+    parallel = min(opt['series'], opt['parallel'])
+    detail = ('هیچ بازی آغاز نمی‌شود.' if opt['mode'] == MODES[0] else
+              f"{opt['series']} سری × {opt['games']} بازی، سقف هم‌زمانی {parallel}")
+    preview = f"{opt['mode']} · {a} / {b} · {opt['engine']} · {detail}"
+    print(preview)
+    if os.environ.get('GITHUB_STEP_SUMMARY'):
+        with open(os.environ['GITHUB_STEP_SUMMARY'], 'a', encoding='utf8') as summary:
+            print(preview, file=summary)
+    with open(os.environ['GITHUB_OUTPUT'],'a') as out:
+        print('matrix='+json.dumps({'series':list(range(1,opt['series']+1))}),file=out)
+        print('parallel='+str(parallel),file=out)
+    return 0
 
 
 if __name__ == '__main__':
-    import os
-    opt=event_options()
-    with open(os.environ['GITHUB_OUTPUT'],'a') as out:
-        print('matrix='+json.dumps({'series':list(range(1,opt['series']+1))}),file=out)
-        print('parallel='+str(min(opt['series'],opt['parallel'])),file=out)
+    sys.exit(main())

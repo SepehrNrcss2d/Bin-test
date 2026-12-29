@@ -10,6 +10,8 @@ name: کنترل جداسازی بدون مسابقه
       - 'tools/check_empty_server.py'
       - 'bintest/sandbox.py'
       - 'tools/check_selection.py'
+      - 'tools/refresh_selection.py'
+      - 'teams/selection.json'
       - 'bintest/selective.py'
       - 'bintest/isolated.py'
       - 'bintest/selection.py'

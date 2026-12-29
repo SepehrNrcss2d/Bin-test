@@ -5,7 +5,7 @@ import json
 from pathlib import Path
 import re
 from bintest.config import ROOT, read_json, require, write_json
-from bintest.selection import EMPTY, LOCK, validate_lock, LABEL
+from bintest.selection import EMPTY, LOCK, PAIR, validate_lock
 
 WORKFLOW=ROOT/'.github/workflows/isolated.yml'
 
@@ -22,11 +22,19 @@ def projection(raw):
 
 def render(template,lock):
     validate_lock(lock)
-    for group in ('all','td','official'):
-        labels = [EMPTY]+[v['label'] for v in lock['teams'].values() if group in ('all',v['group'])]
-        block = '        options: '+json.dumps(labels,ensure_ascii=False)+' # choices-'+group
-        template,n = re.subn(r'^        options: .* # choices-'+group+'$',block,template,flags=re.M)
-        require(n==(1 if group=='official' else 2),'workflow selection markers')
+    labels = [EMPTY] + [v['label'] for group in ('td', 'official')
+                        for v in lock['teams'].values() if v['group'] == group]
+    block = '        options: ' + json.dumps(labels, ensure_ascii=False) + ' # choices-all'
+    # Keep both fields in sync and reject a misplaced marker or a real team
+    # as a default. Only these two lists may be rewritten.
+    require(template.count('# choices-') == len(PAIR), 'workflow selection markers')
+    for field in PAIR:
+        pattern = (rf'^      {field}:\n(?:        [^\n]*\n)*?'
+                   rf'        default: {EMPTY}\n(        options: .* # choices-all)$')
+        matches = list(re.finditer(pattern, template, flags=re.M))
+        require(len(matches) == 1, 'missing team list or unsafe default')
+        start, end = matches[0].span(1)
+        template = template[:start] + block + template[end:]
     return template
 
 

@@ -4,16 +4,19 @@ import hashlib
 import io
 import os
 import json
+import re
+import subprocess
+import sys
 import tempfile
 import unittest
 from unittest.mock import patch
 
 from bintest.config import ConfigError, REPO, read_json, write_json
 from bintest.isolated import command, safe_result, run
-from bintest.selection import (ENGINES, MODES, GROUPS, LOCK, REPORTS, make_plan,
-                               options, selected_specs)
+from bintest.selection import (EMPTY, ENGINES, MODES, GROUPS, LOCK, REPORTS, make_plan,
+                               options, selected_specs, team_ids)
 from bintest.selective import ARCHIVE_ID, OWNER_ID, NoRedirect, download, github_reader, trusted
-from tools.refresh_selection import projection
+from tools.refresh_selection import WORKFLOW, projection, render
 
 FORM=dict(mode=MODES[1],engine=ENGINES[0],selection=GROUPS[0],report=REPORTS[0],
           first='MyTD01',second='MyTD02S',games='2',series='1',parallel='4',
@@ -64,10 +67,122 @@ class SelectiveTests(unittest.TestCase):
                                           rival='YuShan2026'))['ids'],('mytd01','yushan2026'))
         for invalid in (dict(first='../a'),dict(second='$(id)'),dict(second='MyTD01'),
                         dict(first='MyTD01\n'),dict(games=-1),dict(parallel='21'),
-                        dict(selection=GROUPS[2]),dict(rival='Oxsy'),dict(swap='x'),
+                        dict(selection=GROUPS[1]),dict(rival='Oxsy'),dict(swap='x'),
                         dict(mode=MODES[0]),dict(half_time='2'),dict(series=257)):
             with self.assertRaises(ConfigError):
                 options(FORM|invalid)
+
+    def test_dispatch_defaults_and_generated_lists(self):
+        body = WORKFLOW.read_text(encoding='utf8')
+        lock = read_json(LOCK)
+        self.assertEqual(render(body, lock), body)
+        self.assertEqual(body.count(' # choices-all'), 2)
+        for field in ('home_version', 'other_version', 'rival'):
+            self.assertNotIn(f'\n      {field}:', body)
+        teams = lock['teams']
+        expected = [EMPTY] + [v['label'] for group in ('td','official')
+                              for v in teams.values() if v['group'] == group]
+        for line in body.splitlines():
+            if line.endswith(' # choices-all'):
+                self.assertEqual(json.loads(line.split('options: ')[1].split(' #')[0]), expected)
+        with self.assertRaises(ConfigError):
+            render(body.replace('default: '+EMPTY, 'default: MyTD01', 1), lock)
+        with self.assertRaises(ConfigError):
+            render(body.replace('# choices-all', '', 1), lock)
+        fresh = dict(lock, teams=teams | {'sample': dict(label='Example', group='td')})
+        added = render(body, fresh)
+        self.assertEqual(added.count('"Example"'), 2)
+        self.assertLess(added.index('"Example"'), added.index('"YuShan2026"'))
+        self.assertEqual(render(added, lock), body)
+
+    def test_dispatch_command_uses_real_defaults_without_raw_input_logging(self):
+        body = WORKFLOW.read_text(encoding='utf8').split('\npermissions:')[0]
+        defaults = dict(re.findall(r'^      (\w+):\n(?:        [^\n]*\n)*?        default: (.+)$',
+                                   body, re.M))
+        self.assertEqual(defaults, FORM | dict(first=EMPTY, second=EMPTY, mode=MODES[0], games='1'))
+        with tempfile.TemporaryDirectory() as tmp:
+            event, output, summary = [Path(tmp)/p for p in ('event.json','output','summary')]
+            def dispatch(**updates):
+                write_json(event, {'inputs':defaults | updates})
+                output.write_text('')
+                summary.write_text('')
+                return subprocess.run([sys.executable, '-m', 'bintest.selection'],
+                    cwd=WORKFLOW.parents[2], env=dict(GITHUB_EVENT_PATH=str(event),
+                    GITHUB_OUTPUT=str(output), GITHUB_STEP_SUMMARY=str(summary)),
+                    capture_output=True, text=True, timeout=15)
+            for method, first, second, ids in [
+                (GROUPS[0], 'MyTD01', 'YuShan2026', 'mytd01 / yushan2026'),
+                (GROUPS[1], 'MyTD01', 'YuShan2026', 'mytd01 / yushan2026'),
+                (GROUPS[2], 'MyTD01', 'MyTD02S', 'mytd01 / mytd02s'),
+                (GROUPS[0], 'Titas da Robotica', 'MyTD01', 'titasdarobotica / mytd01'),
+            ]:
+                p = dispatch(first=first, second=second, selection=method)
+                self.assertEqual(p.returncode, 0, p.stderr)
+                self.assertIn(ids, summary.read_text())
+                self.assertIn(MODES[0], summary.read_text())
+                self.assertEqual(output.read_text().splitlines(), ['matrix={"series": [1]}', 'parallel=1'])
+            p = dispatch(first='MyTD01', second='YuShan2026', mode=MODES[1], engine=ENGINES[1],
+                         games='2', series='3', parallel='2', swap='false')
+            self.assertEqual(p.returncode, 0, p.stderr)
+            self.assertEqual(output.read_text().splitlines(), ['matrix={"series": [1, 2, 3]}', 'parallel=2'])
+            for fields, hint in [({}, 'تیم اول'), (dict(first='MyTD01'), 'تیم دوم'),
+                                 (dict(first='MyTD01',second='MyTD01'),'یکسان'),
+                                 (dict(first='MyTD01',second='canary\n::warning::test'),'مجاز')]:
+                p = dispatch(**fields)
+                self.assertNotEqual(p.returncode, 0)
+                self.assertIn(hint, p.stderr)
+                self.assertNotIn('Traceback', p.stderr)
+                self.assertNotIn('canary', p.stdout+p.stderr)
+                self.assertEqual(output.read_text()+summary.read_text(), '')
+
+    def test_reject_ambiguous_pairs_and_category_mismatches(self):
+        mixed = FORM | dict(second='YuShan2026')
+        with self.assertRaisesRegex(ConfigError, 'به برنامه نرسید'):
+            options({key:value for key,value in mixed.items() if key != 'second'})
+        self.assertEqual(options(mixed | dict(home_version=EMPTY,other_version=EMPTY,
+                         rival=EMPTY))['ids'], ('mytd01','yushan2026'))
+        self.assertEqual(options(mixed | dict(selection=GROUPS[1]))['ids'], ('mytd01','yushan2026'))
+        self.assertEqual(options(FORM | dict(selection=GROUPS[2]))['ids'], ('mytd01','mytd02s'))
+        for bad in [dict(first=''),dict(second=None),dict(first=[]),dict(second='yushan2026'),
+                    dict(first='YuShan2026',second='MyTD01',selection=GROUPS[1]),
+                    dict(selection=GROUPS[2]),dict(selection='unknown'),dict(first='Oxsy'),
+                    dict(home_version='MyTD01'),dict(rival='YuShan2026'),dict(other_version='MyTD01S'),
+                    dict(unknown_field='MyTD01'),dict(mode=''),dict(engine=''),dict(report=''),
+                    dict(first=EMPTY,second=EMPTY,home_version='MyTD01',rival='YuShan2026'),
+                    dict(first=EMPTY,second=EMPTY,selection=GROUPS[1],home_version='MyTD01',
+                         rival='YuShan2026',other_version='MyTD02A')]:
+            with self.subTest(bad=bad), self.assertRaises(ConfigError):
+                options(mixed | bad)
+
+    def test_every_ordered_pair_against_the_category_rules(self):
+        teams = read_json(LOCK)['teams']
+        allowed = {GROUPS[0]: {('td','td'), ('td','official'), ('official','td')},
+                   GROUPS[1]: {('td','official')}, GROUPS[2]: {('td','td')}}
+        for group, kinds in allowed.items():
+            for a, first in teams.items():
+                for b, second in teams.items():
+                    values = dict(selection=group, first=first['label'], second=second['label'])
+                    if a != b and (first['group'],second['group']) in kinds:
+                        self.assertEqual(team_ids(values, teams), (a,b))
+                    else:
+                        with self.assertRaises(ConfigError):
+                            team_ids(values, teams)
+
+    def test_archive_check_stops_before_server_or_teams(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            opt = options(FORM | dict(mode=MODES[0], games='1', second='YuShan2026'))
+            write_json(Path(tmp)/'isolated-input'/'selected.json', {k:{} for k in opt['ids']})
+            with (patch.dict(os.environ, dict(RUNNER_TEMP=tmp), clear=True),
+                  patch('bintest.isolated.trusted', return_value=True),
+                  patch('bintest.isolated.event_options', return_value=opt),
+                  patch('bintest.isolated.prepare', return_value={}) as prepare,
+                  patch('bintest.isolated.play') as play, patch('bintest.isolated.publish') as publish,
+                  patch('bintest.isolated.make_plan', return_value={}), patch('builtins.print')):
+                run()
+                prepare.assert_called_once()
+                self.assertFalse(prepare.call_args.args[2].exists())
+                play.assert_not_called()
+                publish.assert_not_called()
 
     def test_fake_parts_selected_only_and_hash_failure(self):
         lock,store=fake_archive()

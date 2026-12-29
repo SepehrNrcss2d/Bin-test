@@ -1,76 +1,63 @@
 name: مسابقه با آرشیو خصوصی
-run-name: اجرای محافظت‌شدهٔ روبوکاپ
+run-name: ${{ inputs.mode == 'اجرای مسابقه' && 'مسابقه' || 'کنترل بدون مسابقه' }} · آرشیو خصوصی
 "on":
   workflow_dispatch:
     inputs:
       mode:
-        description: نوع اجرا
+        description: نوع اجرا · کنترل فقط دو بسته را بررسی می‌کند و بازی شروع نمی‌شود
         type: choice
         required: true
         default: کنترل بدون مسابقه
         options: [کنترل بدون مسابقه, اجرای مسابقه]
+      first:
+        description: تیم اول · ابتدا نسخه‌های MyTD و سپس حریفان رسمی
+        type: choice
+        required: true
+        default: انتخاب نشده
+        options: ["انتخاب نشده", "MyTD01", "MyTD01S", "MyTD01SG", "MyTD01AG", "MyTD01CG", "MyTD01FG", "MyTD01CA", "MyTD01I", "MyTD01SS", "MyTD01PI", "MyTD01PC", "MyTD01OM", "MyTD02S", "MyTD02A", "YuShan2026", "HELIOS2026", "Titas da Robotica", "ITAndroids", "RoboCIn", "Easter", "FRA-UNIted", "Oxsy", "NexusPrime"] # choices-all
+      second:
+        description: تیم دوم · دو تیم متفاوت، دست‌کم یک نسخهٔ MyTD
+        type: choice
+        required: true
+        default: انتخاب نشده
+        options: ["انتخاب نشده", "MyTD01", "MyTD01S", "MyTD01SG", "MyTD01AG", "MyTD01CG", "MyTD01FG", "MyTD01CA", "MyTD01I", "MyTD01SS", "MyTD01PI", "MyTD01PC", "MyTD01OM", "MyTD02S", "MyTD02A", "YuShan2026", "HELIOS2026", "Titas da Robotica", "ITAndroids", "RoboCIn", "Easter", "FRA-UNIted", "Oxsy", "NexusPrime"] # choices-all
       engine:
-        description: موتور
+        description: موتور مسابقه
         type: choice
         required: true
         default: استاندارد ۲۰۲۶
         options: [استاندارد ۲۰۲۶, تست ساده]
       selection:
-        description: فقط دو گزینهٔ مربوط به روش انتخاب را پر کنید
+        description: محدودیت دو انتخاب بالا · برای حالت عادی «فهرست مشترک» بماند
         type: choice
         required: true
         default: فهرست مشترک
         options: [فهرست مشترک, نسخه و حریف, دو نسخه]
-      first:
-        description: مشترک · تیم اول
-        type: choice
-        default: انتخاب نشده
-        options: ["انتخاب نشده", "MyTD01", "MyTD01S", "MyTD01SG", "MyTD01AG", "MyTD01CG", "MyTD01FG", "MyTD01CA", "MyTD01I", "MyTD01SS", "MyTD01PI", "MyTD01PC", "MyTD01OM", "MyTD02S", "MyTD02A", "YuShan2026", "HELIOS2026", "Titas da Robotica", "ITAndroids", "RoboCIn", "Easter", "FRA-UNIted", "Oxsy", "NexusPrime"] # choices-all
-      second:
-        description: مشترک · تیم دوم
-        type: choice
-        default: انتخاب نشده
-        options: ["انتخاب نشده", "MyTD01", "MyTD01S", "MyTD01SG", "MyTD01AG", "MyTD01CG", "MyTD01FG", "MyTD01CA", "MyTD01I", "MyTD01SS", "MyTD01PI", "MyTD01PC", "MyTD01OM", "MyTD02S", "MyTD02A", "YuShan2026", "HELIOS2026", "Titas da Robotica", "ITAndroids", "RoboCIn", "Easter", "FRA-UNIted", "Oxsy", "NexusPrime"] # choices-all
-      home_version:
-        description: دسته‌بندی · نسخهٔ اصلی
-        type: choice
-        default: انتخاب نشده
-        options: ["انتخاب نشده", "MyTD01", "MyTD01S", "MyTD01SG", "MyTD01AG", "MyTD01CG", "MyTD01FG", "MyTD01CA", "MyTD01I", "MyTD01SS", "MyTD01PI", "MyTD01PC", "MyTD01OM", "MyTD02S", "MyTD02A"] # choices-td
-      rival:
-        description: دسته‌بندی · حریف رسمی
-        type: choice
-        default: انتخاب نشده
-        options: ["انتخاب نشده", "YuShan2026", "HELIOS2026", "Titas da Robotica", "ITAndroids", "RoboCIn", "Easter", "FRA-UNIted", "Oxsy", "NexusPrime"] # choices-official
-      other_version:
-        description: دسته‌بندی · نسخهٔ دوم
-        type: choice
-        default: انتخاب نشده
-        options: ["انتخاب نشده", "MyTD01", "MyTD01S", "MyTD01SG", "MyTD01AG", "MyTD01CG", "MyTD01FG", "MyTD01CA", "MyTD01I", "MyTD01SS", "MyTD01PI", "MyTD01PC", "MyTD01OM", "MyTD02S", "MyTD02A"] # choices-td
       games:
-        description: تعداد بازی متوالی با حافظهٔ مشترک هر تیم
+        description: بازی در هر سری با حفظ حافظهٔ هر تیم · برای کنترل ۱
         type: number
         required: true
         default: 1
       series:
-        description: تعداد سری‌های مستقل با شروع تازه
+        description: سری‌های مستقل با حافظهٔ تازه · برای کنترل ۱
         type: number
         required: true
         default: 1
       parallel:
-        description: سقف سری‌های هم‌زمان
+        description: سقف سری‌های هم‌زمان · از ۱ تا ۲۰
         type: number
         required: true
         default: 4
       swap:
-        description: جابه‌جایی سمت بین بازی‌ها
+        description: تعویض سمت در بازی‌های متوالی
         type: boolean
         default: true
       knockout:
-        description: وقت اضافه و پنالتی در موتور استاندارد
+        description: وقت اضافه و پنالتی · فقط موتور استاندارد
         type: boolean
         default: false
       half_time:
-        description: طول نیمهٔ تست ساده به ثانیه، استاندارد همیشه ۳۰۰
+        description: ثانیهٔ هر نیمه در تست ساده · در استاندارد ۳۰۰ بماند
         type: number
         required: true
         default: 300
@@ -106,6 +93,7 @@ jobs:
           python3 -m unittest discover -s tests -p test_selective.py
           python3 -c 'import os,sys; from bintest.selective import trusted; sys.exit(0 if trusted(os.environ) else 1)'
       - id: plan
+        name: بررسی دو تیم و نمایش برنامه پیش از درخواست دسترسی
         run: python3 -m bintest.selection
 
   runtime:
