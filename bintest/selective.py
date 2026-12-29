@@ -90,7 +90,8 @@ def download(opt,lock,reader,folder):
         raise
 
 
-def trusted(env):
+def trusted(env, *, major=False):
+    workflow = "major-test.yml" if major else "isolated.yml"
     owner=REPO.split('/')[0]
     return (env.get('GITHUB_REPOSITORY')==REPO and env.get('GITHUB_REPOSITORY_ID')=='1510666926'
             and env.get('GITHUB_REPOSITORY_OWNER_ID')==str(OWNER_ID)
@@ -98,7 +99,7 @@ def trusted(env):
             and env.get('GITHUB_ACTOR_ID')==str(OWNER_ID)
             and env.get('GITHUB_RUN_ATTEMPT')=='1' and env.get('GITHUB_REF')=='refs/heads/main'
             and env.get('GITHUB_EVENT_NAME')=='workflow_dispatch'
-            and env.get('GITHUB_WORKFLOW_REF')==REPO+'/.github/workflows/isolated.yml@refs/heads/main'
+            and env.get('GITHUB_WORKFLOW_REF')==REPO+'/.github/workflows/'+workflow+'@refs/heads/main'
             and env.get('RUNNER_DEBUG')!='1')
 
 

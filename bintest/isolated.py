@@ -234,7 +234,7 @@ def play(server,match,plan,dirs,logs,label):
     stats=match_stats(logs/'match.rcg',logs/'match.rcl',match,rules,audit=audit)
     require((stats['goals_left'],stats['goals_right'])==tuple(map(int,scores[-1])),'score mismatch')
     require(stats['registered_players']==22 and stats['coach_count']==2,'incomplete')
-    return stats
+    return stats | {'physics_seed': int(seed[1])}
 
 
 def safe_result(match,stats,teams,detailed):

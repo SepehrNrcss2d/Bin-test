@@ -17,6 +17,11 @@ name: کنترل جداسازی بدون مسابقه
       - 'bintest/selection.py'
       - 'tests/test_selective.py'
       - '.github/workflows/isolated.yml'
+      - '.github/workflows/major-test.yml'
+      - 'bintest/major*.py'
+      - 'teams/major-presets.json'
+      - 'tests/test_major.py'
+      - 'tools/check_major.py'
   workflow_dispatch:
 permissions:
   contents: read
@@ -34,6 +39,10 @@ jobs:
       - run: |
           python3 -m unittest discover -s tests -p test_selective.py
           python3 -m tools.refresh_selection
+      - name: Major Test · کنترل ساختگی بدون مسابقه و بدون دسترسی به آرشیو
+        run: |
+          python3 -m unittest discover -s tests -p test_major.py
+          python3 -m tools.check_major
       - name: کنترل دریافت از همین مخزن عمومی و مانیتور ساختگی
         env:
           PUBLIC_CHECK_TOKEN: ${{ github.token }}

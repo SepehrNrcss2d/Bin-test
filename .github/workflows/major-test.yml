@@ -1,0 +1,278 @@
+name: Major Test
+run-name: Major Test · ${{ inputs.mode == 'اجرای مسابقه' && 'اجرای مسابقات' || 'کنترل بدون مسابقه' }}
+"on":
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: نوع اجرا · برای کنترل بدون بازی گزینهٔ دوم را بزنید
+        type: choice
+        required: true
+        default: اجرای مسابقه
+        options: [اجرای مسابقه, کنترل بدون مسابقه]
+      main_team:
+        description: تیم اصلی · از همهٔ نسخه‌ها و تیم‌های رسمی
+        type: choice
+        required: true
+        default: انتخاب نشده
+        options: ["انتخاب نشده", "MyTD01", "MyTD01S", "MyTD01SG", "MyTD01AG", "MyTD01CG", "MyTD01FG", "MyTD01CA", "MyTD01I", "MyTD01SS", "MyTD01PI", "MyTD01PC", "MyTD01OM", "MyTD02S", "MyTD02A", "YuShan2026", "HELIOS2026", "Titas da Robotica", "ITAndroids", "RoboCIn", "Easter", "FRA-UNIted", "Oxsy", "NexusPrime"] # choices-all
+      preset:
+        description: ترکیب ذخیره‌شده · با انتخاب ترکیب، پنج خانهٔ دستی را خالی بگذارید
+        type: choice
+        required: false
+        default: انتخاب دستی
+        options: ["انتخاب دستی", "پنج حریف رسمی", "چهار حریف رسمی دیگر", "دو حریف رسمی", "نسخه‌های مرجع و آزمایشی"] # major-presets
+      opponent_1:
+        description: حریف ۱ · برای انتخاب دستی ۱ تا ۵ نام متفاوت وارد کنید
+        type: choice
+        required: false
+        default: انتخاب نشده
+        options: ["انتخاب نشده", "MyTD01", "MyTD01S", "MyTD01SG", "MyTD01AG", "MyTD01CG", "MyTD01FG", "MyTD01CA", "MyTD01I", "MyTD01SS", "MyTD01PI", "MyTD01PC", "MyTD01OM", "MyTD02S", "MyTD02A", "YuShan2026", "HELIOS2026", "Titas da Robotica", "ITAndroids", "RoboCIn", "Easter", "FRA-UNIted", "Oxsy", "NexusPrime"] # choices-all
+      opponent_2:
+        description: حریف ۲ · اختیاری
+        type: choice
+        required: false
+        default: انتخاب نشده
+        options: ["انتخاب نشده", "MyTD01", "MyTD01S", "MyTD01SG", "MyTD01AG", "MyTD01CG", "MyTD01FG", "MyTD01CA", "MyTD01I", "MyTD01SS", "MyTD01PI", "MyTD01PC", "MyTD01OM", "MyTD02S", "MyTD02A", "YuShan2026", "HELIOS2026", "Titas da Robotica", "ITAndroids", "RoboCIn", "Easter", "FRA-UNIted", "Oxsy", "NexusPrime"] # choices-all
+      opponent_3:
+        description: حریف ۳ · اختیاری
+        type: choice
+        required: false
+        default: انتخاب نشده
+        options: ["انتخاب نشده", "MyTD01", "MyTD01S", "MyTD01SG", "MyTD01AG", "MyTD01CG", "MyTD01FG", "MyTD01CA", "MyTD01I", "MyTD01SS", "MyTD01PI", "MyTD01PC", "MyTD01OM", "MyTD02S", "MyTD02A", "YuShan2026", "HELIOS2026", "Titas da Robotica", "ITAndroids", "RoboCIn", "Easter", "FRA-UNIted", "Oxsy", "NexusPrime"] # choices-all
+      opponent_4:
+        description: حریف ۴ · اختیاری
+        type: choice
+        required: false
+        default: انتخاب نشده
+        options: ["انتخاب نشده", "MyTD01", "MyTD01S", "MyTD01SG", "MyTD01AG", "MyTD01CG", "MyTD01FG", "MyTD01CA", "MyTD01I", "MyTD01SS", "MyTD01PI", "MyTD01PC", "MyTD01OM", "MyTD02S", "MyTD02A", "YuShan2026", "HELIOS2026", "Titas da Robotica", "ITAndroids", "RoboCIn", "Easter", "FRA-UNIted", "Oxsy", "NexusPrime"] # choices-all
+      opponent_5:
+        description: حریف ۵ · اختیاری
+        type: choice
+        required: false
+        default: انتخاب نشده
+        options: ["انتخاب نشده", "MyTD01", "MyTD01S", "MyTD01SG", "MyTD01AG", "MyTD01CG", "MyTD01FG", "MyTD01CA", "MyTD01I", "MyTD01SS", "MyTD01PI", "MyTD01PC", "MyTD01OM", "MyTD02S", "MyTD02A", "YuShan2026", "HELIOS2026", "Titas da Robotica", "ITAndroids", "RoboCIn", "Easter", "FRA-UNIted", "Oxsy", "NexusPrime"] # choices-all
+      games:
+        description: بازی برای هر حریف · ساده ۱ تا ۲۴ و استاندارد ۱ تا ۱۰، در حد زمان سری
+        type: number
+        required: true
+        default: 5
+      engine:
+        description: موتور مسابقه
+        type: choice
+        required: true
+        default: تست ساده
+        options: [تست ساده, استاندارد ۲۰۲۶]
+      memory:
+        description: Fresh برای شروع تازهٔ هر بازی یا حفظ حافظه فقط مقابل همان حریف
+        type: choice
+        required: true
+        default: Fresh
+        options: [Fresh, Series Learning]
+      parallel:
+        description: حداکثر سری‌های هم‌زمان · ۱ تا ۵
+        type: number
+        required: true
+        default: 5
+      side:
+        description: سمت تیم اصلی · متناوب از چپ شروع می‌شود
+        type: choice
+        required: false
+        default: متناوب
+        options: [متناوب, همیشه چپ, همیشه راست]
+      seed:
+        description: Seed نوع بازیکن · auto یا عدد آغازین یا previous برای تکرار از گزارش قبلی
+        type: string
+        required: false
+        default: auto
+      compare:
+        description: مقایسهٔ اختیاری · فقط Run ID قبلی با خروجی JSON
+        type: string
+        required: false
+        default: ''
+      report:
+        description: نمایش گزارش در Summary و Markdown
+        type: choice
+        required: false
+        default: کامل
+        options: [کامل, خلاصه]
+      formats:
+        description: فایل‌های خروجی · همه یعنی Markdown و CSV و JSON
+        type: choice
+        required: false
+        default: همه
+        options: [همه, Markdown, CSV, JSON]
+      advanced:
+        description: تنظیمات پیشرفتهٔ اختیاری JSON · راهنما در docs/MAJOR_TEST_FA.md
+        type: string
+        required: false
+        default: '{}'
+
+permissions:
+  contents: read
+
+jobs:
+  plan:
+    name: کنترل هویت و ورودی‌ها
+    if: >-
+      github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' &&
+      github.repository == 'SepehrNrcss2d/Bin-test' && github.repository_id == '1510666926' &&
+      github.actor == github.repository_owner && github.triggering_actor == github.repository_owner &&
+      github.actor_id == '339648381' && github.run_attempt == 1
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      matrix: ${{ steps.plan.outputs.matrix }}
+      parallel: ${{ steps.plan.outputs.parallel }}
+      timeout: ${{ steps.plan.outputs.timeout }}
+      seeds: ${{ steps.plan.outputs.seeds }}
+      retention: ${{ steps.plan.outputs.retention }}
+      prior: ${{ steps.plan.outputs.prior }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - run: python3 -m tools.refresh_selection
+      - id: form
+        name: بررسی مالک، ورودی‌ها و منشأ گزارش عمومی پیشین
+        env:
+          HISTORY_READER: ${{ github.token }}
+        run: python3 -m bintest.major_job form
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        if: steps.form.outputs.previous != ''
+        with:
+          name: major-report
+          github-token: ${{ github.token }}
+          run-id: ${{ steps.form.outputs.previous }}
+          path: ${{ runner.temp }}/baseline
+      - id: plan
+        name: نمایش تعداد بازی، سمت‌ها و بذرها پیش از تأیید مالک
+        run: python3 -m bintest.major_job plan
+
+  runtime:
+    name: آماده‌سازی یک‌بارهٔ محیط عمومی
+    needs: plan
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    outputs:
+      digest: ${{ steps.hash.outputs.digest }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        if: inputs.mode == 'اجرای مسابقه'
+        with:
+          repository: rcsoccersim/rcssserver
+          ref: ce870013f2c6b31b9e93774abb2822c2f346c287
+          path: vendor/rcssserver
+          persist-credentials: false
+      - name: ساخت سرور فقط برای مسابقه
+        if: inputs.mode == 'اجرای مسابقه'
+        run: bash server/prepare-isolated.sh
+      - run: |
+          mkdir -p "$RUNNER_TEMP/build"
+          docker build --tag bintest-isolated:1 - < server/isolated.Dockerfile
+          docker save bintest-isolated:1 | gzip -1 > "$RUNNER_TEMP/build/image.gz"
+      - id: hash
+        run: |
+          cd "$RUNNER_TEMP/build"
+          files=(image.gz)
+          if [[ -d rcssserver ]]; then files+=(rcssserver); fi
+          tar cf "$RUNNER_TEMP/runtime.tar" "${files[@]}"
+          echo "digest=$(sha256sum "$RUNNER_TEMP/runtime.tar" | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: public-runtime
+          path: ${{ runner.temp }}/runtime.tar
+          retention-days: 1
+          compression-level: 0
+          if-no-files-found: error
+
+  series:
+    needs: [plan, runtime]
+    name: حریف ${{ matrix.series }} · ${{ matrix.opponent }}
+    environment: archive-read
+    runs-on: ubuntu-24.04
+    timeout-minutes: ${{ fromJSON(needs.plan.outputs.timeout) }}
+    strategy:
+      # Only shared infrastructure, security or integrity failures fail this job.
+      fail-fast: true
+      max-parallel: ${{ fromJSON(needs.plan.outputs.parallel) }}
+      matrix: ${{ fromJSON(needs.plan.outputs.matrix) }}
+    env:
+      SERIES: ${{ matrix.series }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          name: public-runtime
+          path: ${{ runner.temp }}/shared
+      - name: تأیید محیط و آزمایش جداسازی بدون هیچ باینری تیم
+        env:
+          RUNTIME_DIGEST: ${{ needs.runtime.outputs.digest }}
+        run: |
+          [[ "$RUNTIME_DIGEST" =~ ^[0-9a-f]{64}$ ]]
+          echo "$RUNTIME_DIGEST  $RUNNER_TEMP/shared/runtime.tar" | sha256sum --check
+          mkdir -m700 "$RUNNER_TEMP/runtime"
+          tar xf "$RUNNER_TEMP/shared/runtime.tar" -C "$RUNNER_TEMP/runtime"
+          docker load -i "$RUNNER_TEMP/runtime/image.gz"
+          python3 -m bintest.sandbox
+      - name: دریافت دو بستهٔ همین سری و کنترل تمامیت
+        env:
+          ARCHIVE_READER: ${{ secrets.ARCHIVE_READER }}
+        run: python3 -m bintest.major_job fetch
+      - name: کنترل بسته‌ها و اجرای حالت انتخاب‌شده
+        env:
+          MAJOR_SEEDS: ${{ needs.plan.outputs.seeds }}
+        run: python3 -m bintest.major_job series
+      - name: پاک‌سازی داده‌های هر دو تیم
+        if: always()
+        run: |
+          result=0
+          python3 -m bintest.isolated cleanup || result=1
+          rm -rf -- "$RUNNER_TEMP/isolated-input" 2>/dev/null || result=1
+          exit "$result"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: major-series-${{ matrix.series }}
+          path: ${{ runner.temp }}/approved-major/series-${{ matrix.series }}.json
+          retention-days: 1
+          if-no-files-found: error
+
+  report:
+    needs: [plan, runtime, series]
+    if: always() && !cancelled() && needs.plan.result == 'success'
+    name: جمع‌بندی همهٔ سری‌ها
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          pattern: major-series-*
+          merge-multiple: true
+          path: ${{ runner.temp }}/series-results
+      - id: summary
+        env:
+          MAJOR_SEEDS: ${{ needs.plan.outputs.seeds }}
+          MAJOR_PRIOR: ${{ needs.plan.outputs.prior }}
+          SERIES_JOB: ${{ needs.series.result }}
+        run: python3 -m bintest.major_job aggregate
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: major-report
+          path: ${{ runner.temp }}/major-report
+          retention-days: ${{ fromJSON(needs.plan.outputs.retention) }}
+          if-no-files-found: error
+      - name: جلوگیری از تأیید مجموعهٔ ناقص
+        if: steps.summary.outputs.ok != 'true'
+        run: |
+          echo '::error::کنترل یا مجموعه کامل نیست. گزارش سری‌ها را ببینید.'
+          exit 1
