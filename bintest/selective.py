@@ -90,8 +90,10 @@ def download(opt,lock,reader,folder):
         raise
 
 
-def trusted(env, *, major=False):
-    workflow = "major-test.yml" if major else "isolated.yml"
+def trusted(env, *, major=False, win_rate=False):
+    if major and win_rate:
+        return False
+    workflow = "win-rate-test.yml" if win_rate else "major-test.yml" if major else "isolated.yml"
     owner=REPO.split('/')[0]
     return (env.get('GITHUB_REPOSITORY')==REPO and env.get('GITHUB_REPOSITORY_ID')=='1510666926'
             and env.get('GITHUB_REPOSITORY_OWNER_ID')==str(OWNER_ID)
