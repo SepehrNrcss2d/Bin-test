@@ -1,0 +1,197 @@
+name: مسابقه با آرشیو خصوصی
+run-name: اجرای محافظت‌شدهٔ روبوکاپ
+"on":
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: نوع اجرا
+        type: choice
+        required: true
+        default: کنترل بدون مسابقه
+        options: [کنترل بدون مسابقه, اجرای مسابقه]
+      engine:
+        description: موتور
+        type: choice
+        required: true
+        default: استاندارد ۲۰۲۶
+        options: [استاندارد ۲۰۲۶, تست ساده]
+      selection:
+        description: فقط دو گزینهٔ مربوط به روش انتخاب را پر کنید
+        type: choice
+        required: true
+        default: فهرست مشترک
+        options: [فهرست مشترک, نسخه و حریف, دو نسخه]
+      first:
+        description: مشترک · تیم اول
+        type: choice
+        default: انتخاب نشده
+        options: ["انتخاب نشده", "MyTD01", "MyTD01S", "MyTD01SG", "MyTD01AG", "MyTD01CG", "MyTD01FG", "MyTD01CA", "MyTD01I", "MyTD01SS", "MyTD01PI", "MyTD01PC", "MyTD01OM", "MyTD02S", "MyTD02A", "YuShan2026", "HELIOS2026", "Titas da Robotica", "ITAndroids", "RoboCIn", "Easter", "FRA-UNIted", "Oxsy", "NexusPrime"] # choices-all
+      second:
+        description: مشترک · تیم دوم
+        type: choice
+        default: انتخاب نشده
+        options: ["انتخاب نشده", "MyTD01", "MyTD01S", "MyTD01SG", "MyTD01AG", "MyTD01CG", "MyTD01FG", "MyTD01CA", "MyTD01I", "MyTD01SS", "MyTD01PI", "MyTD01PC", "MyTD01OM", "MyTD02S", "MyTD02A", "YuShan2026", "HELIOS2026", "Titas da Robotica", "ITAndroids", "RoboCIn", "Easter", "FRA-UNIted", "Oxsy", "NexusPrime"] # choices-all
+      home_version:
+        description: دسته‌بندی · نسخهٔ اصلی
+        type: choice
+        default: انتخاب نشده
+        options: ["انتخاب نشده", "MyTD01", "MyTD01S", "MyTD01SG", "MyTD01AG", "MyTD01CG", "MyTD01FG", "MyTD01CA", "MyTD01I", "MyTD01SS", "MyTD01PI", "MyTD01PC", "MyTD01OM", "MyTD02S", "MyTD02A"] # choices-td
+      rival:
+        description: دسته‌بندی · حریف رسمی
+        type: choice
+        default: انتخاب نشده
+        options: ["انتخاب نشده", "YuShan2026", "HELIOS2026", "Titas da Robotica", "ITAndroids", "RoboCIn", "Easter", "FRA-UNIted", "Oxsy", "NexusPrime"] # choices-official
+      other_version:
+        description: دسته‌بندی · نسخهٔ دوم
+        type: choice
+        default: انتخاب نشده
+        options: ["انتخاب نشده", "MyTD01", "MyTD01S", "MyTD01SG", "MyTD01AG", "MyTD01CG", "MyTD01FG", "MyTD01CA", "MyTD01I", "MyTD01SS", "MyTD01PI", "MyTD01PC", "MyTD01OM", "MyTD02S", "MyTD02A"] # choices-td
+      games:
+        description: تعداد بازی متوالی با حافظهٔ مشترک هر تیم
+        type: number
+        required: true
+        default: 1
+      series:
+        description: تعداد سری‌های مستقل با شروع تازه
+        type: number
+        required: true
+        default: 1
+      parallel:
+        description: سقف سری‌های هم‌زمان
+        type: number
+        required: true
+        default: 4
+      swap:
+        description: جابه‌جایی سمت بین بازی‌ها
+        type: boolean
+        default: true
+      knockout:
+        description: وقت اضافه و پنالتی در موتور استاندارد
+        type: boolean
+        default: false
+      half_time:
+        description: طول نیمهٔ تست ساده به ثانیه، استاندارد همیشه ۳۰۰
+        type: number
+        required: true
+        default: 300
+      report:
+        description: خروجی عمومی پالایش‌شده، بدون لاگ خام
+        type: choice
+        required: true
+        default: نتیجه و آمار
+        options: [نتیجه و آمار, فقط نتیجه]
+
+permissions:
+  contents: read
+
+jobs:
+  plan:
+    name: کنترل هویت و ورودی‌ها
+    if: >-
+      github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' &&
+      github.repository == 'SepehrNrcss2d/Bin-test' && github.repository_id == '1510666926' &&
+      github.actor == github.repository_owner && github.triggering_actor == github.repository_owner &&
+      github.actor_id == '339648381' && github.run_attempt == 1
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      matrix: ${{ steps.plan.outputs.matrix }}
+      parallel: ${{ steps.plan.outputs.parallel }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - run: |
+          python3 -m tools.refresh_selection
+          python3 -m unittest discover -s tests -p test_selective.py
+          python3 -c 'import os,sys; from bintest.selective import trusted; sys.exit(0 if trusted(os.environ) else 1)'
+      - id: plan
+        run: python3 -m bintest.selection
+
+  runtime:
+    name: آماده‌سازی یک‌بارهٔ محیط عمومی
+    needs: plan
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    outputs:
+      digest: ${{ steps.hash.outputs.digest }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          repository: rcsoccersim/rcssserver
+          ref: ce870013f2c6b31b9e93774abb2822c2f346c287
+          path: vendor/rcssserver
+          persist-credentials: false
+      - run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends build-essential cmake ninja-build bison flex libfl-dev libboost-system-dev zlib1g-dev
+          server/build.sh vendor/rcssserver "$RUNNER_TEMP/build"
+          python3 -m tools.verify_rc26 --server "$RUNNER_TEMP/build/rcssserver/bin/rcssserver"
+          docker build --tag bintest-isolated:1 - < server/isolated.Dockerfile
+          docker save bintest-isolated:1 | gzip -1 > "$RUNNER_TEMP/build/image.gz"
+      - id: hash
+        run: |
+          cd "$RUNNER_TEMP/build"
+          tar cf "$RUNNER_TEMP/runtime.tar" rcssserver image.gz
+          echo "digest=$(sha256sum "$RUNNER_TEMP/runtime.tar" | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: public-runtime
+          path: ${{ runner.temp }}/runtime.tar
+          retention-days: 1
+          compression-level: 0
+          if-no-files-found: error
+
+  series:
+    needs: [plan, runtime]
+    name: سری مستقل ${{ matrix.series }}
+    environment: archive-read
+    runs-on: ubuntu-24.04
+    timeout-minutes: 345
+    strategy:
+      fail-fast: false
+      max-parallel: ${{ fromJSON(needs.plan.outputs.parallel) }}
+      matrix: ${{ fromJSON(needs.plan.outputs.matrix) }}
+    env:
+      SERIES: ${{ matrix.series }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          name: public-runtime
+          path: ${{ runner.temp }}/shared
+      - name: تأیید محیط و آزمایش جداسازی بدون هیچ باینری تیم
+        env:
+          RUNTIME_DIGEST: ${{ needs.runtime.outputs.digest }}
+        run: |
+          [[ "$RUNTIME_DIGEST" =~ ^[0-9a-f]{64}$ ]]
+          echo "$RUNTIME_DIGEST  $RUNNER_TEMP/shared/runtime.tar" | sha256sum --check
+          mkdir -m700 "$RUNNER_TEMP/runtime"
+          tar xf "$RUNNER_TEMP/shared/runtime.tar" -C "$RUNNER_TEMP/runtime"
+          docker load -i "$RUNNER_TEMP/runtime/image.gz"
+          python3 -m bintest.sandbox
+      - name: دریافت فقط دو تیم و کنترل تمامیت
+        env:
+          ARCHIVE_READER: ${{ secrets.ARCHIVE_READER }}
+        run: python3 -m bintest.selective
+      - name: کنترل بسته‌ها و اجرای حالت انتخاب‌شده
+        run: python3 -m bintest.isolated
+      - name: پاک‌سازی داده‌های سری
+        if: always()
+        run: |
+          result=0
+          python3 -m bintest.isolated cleanup || result=1
+          rm -rf -- "$RUNNER_TEMP/isolated-input" 2>/dev/null || result=1
+          exit "$result"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: success() && inputs.mode == 'اجرای مسابقه'
+        with:
+          name: results-${{ matrix.series }}
+          path: ${{ runner.temp }}/approved-results/statistics.json
+          retention-days: 14
+          if-no-files-found: error

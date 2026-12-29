@@ -6,6 +6,12 @@ name: کنترل جداسازی بدون مسابقه
       - '.github/workflows/isolation-check.yml'
       - 'server/isolated.Dockerfile'
       - 'bintest/sandbox.py'
+      - 'tools/check_selection.py'
+      - 'bintest/selective.py'
+      - 'bintest/isolated.py'
+      - 'bintest/selection.py'
+      - 'tests/test_selective.py'
+      - '.github/workflows/isolated.yml'
   workflow_dispatch:
 permissions:
   contents: read
@@ -20,3 +26,7 @@ jobs:
           persist-credentials: false
       - run: docker build -t bintest-isolated:1 - < server/isolated.Dockerfile
       - run: python3 -m bintest.sandbox
+      - run: |
+          python3 -m unittest discover -s tests -p test_selective.py
+          python3 -m tools.refresh_selection
+          python3 -m tools.check_selection

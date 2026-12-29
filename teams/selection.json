@@ -1,0 +1,98 @@
+{
+  "index": "7eacf0a59aef5a377015967a9c48672884e8e5b6",
+  "digest": "909de7e452bb8138c36586f7f94bc9d2228b6c95bc79965a4ff441c0ea017d67",
+  "teams": {
+    "mytd01": {
+      "group": "td",
+      "label": "MyTD01"
+    },
+    "mytd01s": {
+      "group": "td",
+      "label": "MyTD01S"
+    },
+    "mytd01sg": {
+      "group": "td",
+      "label": "MyTD01SG"
+    },
+    "mytd01ag": {
+      "group": "td",
+      "label": "MyTD01AG"
+    },
+    "mytd01cg": {
+      "group": "td",
+      "label": "MyTD01CG"
+    },
+    "mytd01fg": {
+      "group": "td",
+      "label": "MyTD01FG"
+    },
+    "mytd01ca": {
+      "group": "td",
+      "label": "MyTD01CA"
+    },
+    "mytd01i": {
+      "group": "td",
+      "label": "MyTD01I"
+    },
+    "mytd01ss": {
+      "group": "td",
+      "label": "MyTD01SS"
+    },
+    "mytd01pi": {
+      "group": "td",
+      "label": "MyTD01PI"
+    },
+    "mytd01pc": {
+      "group": "td",
+      "label": "MyTD01PC"
+    },
+    "mytd01om": {
+      "group": "td",
+      "label": "MyTD01OM"
+    },
+    "mytd02s": {
+      "group": "td",
+      "label": "MyTD02S"
+    },
+    "mytd02a": {
+      "group": "td",
+      "label": "MyTD02A"
+    },
+    "yushan2026": {
+      "group": "official",
+      "label": "YuShan2026"
+    },
+    "helios2026": {
+      "group": "official",
+      "label": "HELIOS2026"
+    },
+    "titasdarobotica": {
+      "group": "official",
+      "label": "Titas da Robotica"
+    },
+    "itandroids": {
+      "group": "official",
+      "label": "ITAndroids"
+    },
+    "robocin": {
+      "group": "official",
+      "label": "RoboCIn"
+    },
+    "easter": {
+      "group": "official",
+      "label": "Easter"
+    },
+    "fra-united": {
+      "group": "official",
+      "label": "FRA-UNIted"
+    },
+    "oxsy": {
+      "group": "official",
+      "label": "Oxsy"
+    },
+    "nexusprime": {
+      "group": "official",
+      "label": "NexusPrime"
+    }
+  }
+}
