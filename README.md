@@ -27,3 +27,9 @@ python3 -m unittest discover -s tests -v
 ## مسابقه با آرشیو خصوصی
 
 [فرم ویژهٔ مالک](https://github.com/SepehrNrcss2d/Bin-test/actions/workflows/isolated.yml) برای مقایسهٔ دو نسخه یا یک نسخه با حریف رسمی، هر دو پروفایل موتور را در محیط جداگانه اجرا می‌کند. حالت پیش‌فرض فقط کنترل بسته‌هاست. [راهنمای فارسی انتخاب، حافظهٔ سری‌ها و خروجی](docs/ISOLATED_FA.md) · [آزمون بدون مسابقه و بدون اعتبارنامهٔ آرشیو](https://github.com/SepehrNrcss2d/Bin-test/actions/workflows/isolation-check.yml)
+
+## Major Test · تست عمده
+
+[فرم مالک برای یک تا پنج حریف](https://github.com/SepehrNrcss2d/Bin-test/actions/workflows/major-test.yml) · [راهنمای تنظیم، ترکیب‌های ذخیره‌شده، بذر و مقایسه](docs/MAJOR_TEST_FA.md)
+
+پیش‌فرض این فرم **اجرای مسابقه** است. برای بررسی اتصال حتماً «کنترل بدون مسابقه» را انتخاب کنید. با پنج حریف و پنج بازی برای هر حریف، ۲۵ بازی برنامه‌ریزی می‌شود. در حالت Fresh هر بازی با دادهٔ تازه شروع می‌شود. در Series Learning فقط بازی‌های مقابل همان حریف از محیط ذخیره‌سازی مشترک استفاده می‌کنند.
