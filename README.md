@@ -23,3 +23,7 @@
 ~~~bash
 python3 -m unittest discover -s tests -v
 ~~~
+
+## مسابقه با آرشیو خصوصی
+
+[فرم ویژهٔ مالک](https://github.com/SepehrNrcss2d/Bin-test/actions/workflows/isolated.yml) برای مقایسهٔ دو نسخه یا یک نسخه با حریف رسمی، هر دو پروفایل موتور را در محیط جداگانه اجرا می‌کند. حالت پیش‌فرض فقط کنترل بسته‌هاست. [راهنمای فارسی انتخاب، حافظهٔ سری‌ها و خروجی](docs/ISOLATED_FA.md) · [آزمون بدون مسابقه و بدون اعتبارنامهٔ آرشیو](https://github.com/SepehrNrcss2d/Bin-test/actions/workflows/isolation-check.yml)
