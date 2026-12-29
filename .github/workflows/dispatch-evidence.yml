@@ -1,0 +1,53 @@
+name: بررسی یک‌بارهٔ شکل ورودی دو اجرای قبلی
+"on":
+  push:
+    branches: [main]
+    paths: ['.github/workflows/dispatch-evidence.yml']
+permissions:
+  actions: read
+jobs:
+  inspect:
+    if: github.repository_id == '1510666926' && github.event.before == 'fcbd019c520ddd094dd2010026dea46aaabf5036' && github.run_attempt == 1
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    steps:
+      - name: شمارش فیلدهای شناخته‌شده، بدون ثبت محتوای لاگ
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: python
+        run: |
+          import io, json, re, subprocess, zipfile
+          # Never execute or extract the logs, print their contents, or upload artifacts.
+          fields = ('first', 'second', 'home_version', 'rival', 'other_version')
+          groups = ('فهرست مشترک','نسخه و حریف','دو نسخه')
+          def describe(obj):
+              present = [obj.get(k) for k in fields]
+              kind = [0 if x in (None, '', 'انتخاب نشده') else 1 for x in present]
+              method = obj.get('selection')
+              print('method',groups.index(method)+1 if method in groups else 0,
+                    'populated',kind, 'requested pair', present[:2]==['MyTD01','YuShan2026'],
+                    'same first and second', bool(kind[0] and present[0]==present[1]))
+          for rid in (52480458851, 52557443056):
+              print('run',rid)
+              try:
+                  raw = subprocess.check_output(['gh','api',f'repos/SepehrNrcss2d/Bin-test/actions/runs/{rid}/logs'],
+                                                stderr=subprocess.DEVNULL,timeout=45)
+                  with zipfile.ZipFile(io.BytesIO(raw)) as archive:
+                      files = [archive.read(f).decode('utf-8-sig','replace') for f in archive.infolist()
+                               if 0 < f.file_size < 2000000 and f.filename.endswith('.txt')]
+                  print('text files',len(files))
+                  for data in files:
+                      data = re.sub(r'(?m)^\d{4}-\d\d-\d\dT[0-9:.]+Z ', '', data)
+                      for m in re.finditer(r'"inputs"\s*:\s*(?=\{)',data):
+                          try:
+                              obj = json.JSONDecoder().raw_decode(data[m.end():])[0]
+                          except ValueError:
+                              continue
+                          if isinstance(obj,dict) and set(fields).intersection(obj):
+                              describe(obj)
+                      if any(k in data for k in ('home_version','other_version','MyTD01','YuShan2026','انتخاب نشده')):
+                          print('contains field markers', [k in data for k in fields],
+                                'has expected labels',[k in data for k in ('MyTD01','YuShan2026')],
+                                'empty markers',min(10,data.count('انتخاب نشده')))
+              except Exception:
+                  raise SystemExit('Run archive unavailable')
