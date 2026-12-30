@@ -28,7 +28,7 @@ python3 -m unittest discover -s tests -v
 
 [فرم ویژهٔ مالک](https://github.com/SepehrNrcss2d/Bin-test/actions/workflows/isolated.yml) برای مقایسهٔ دو نسخه یا یک نسخه با حریف رسمی، هر دو پروفایل موتور را در محیط جداگانه اجرا می‌کند. حالت پیش‌فرض فقط کنترل بسته‌هاست. [راهنمای فارسی انتخاب، حافظهٔ سری‌ها و خروجی](docs/ISOLATED_FA.md) · [آزمون بدون مسابقه و بدون اعتبارنامهٔ آرشیو](https://github.com/SepehrNrcss2d/Bin-test/actions/workflows/isolation-check.yml)
 
-در فرم‌های مالک، MyTD02N، MyTD02T و CyrusOfficial برای هر دو موتور «استاندارد ۲۰۲۶» و «تست ساده» قابل انتخاب‌اند. در فرم مسابقه با آرشیو خصوصی حداقل یکی از دو تیم باید MyTD باشد. برای مقایسهٔ CyrusOfficial با یک حریف رسمی دیگر از Major Test یا Win Rate Test استفاده کنید. فهرست عمومی ۹ تیم مسابقات تغییری نکرده است.
+هر دو موتور «استاندارد ۲۰۲۶» و «تست ساده» در فرم‌های مالک از ۳۳ تیم پشتیبانی می‌کنند. هفت گزینهٔ تازه شامل MyTD02TI، MyTD01DA، MyTD01DS، MyTD01PT، MyTD01PS، MyTD01PA و MyTD02TC هستند. MyTD02N، MyTD02T و CyrusOfficial همچنان قابل انتخاب‌اند. در فرم مسابقه با آرشیو خصوصی حداقل یکی از دو تیم باید MyTD باشد. برای مقایسهٔ CyrusOfficial با یک حریف رسمی دیگر از Major Test یا Win Rate Test استفاده کنید. فهرست عمومی ۹ تیم مسابقات تغییری نکرده است.
 
 ## Major Test · تست عمده
 

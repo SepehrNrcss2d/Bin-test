@@ -1,6 +1,6 @@
 {
-  "index": "3b2053588ba94be82ec6d2d9357545f384ab0b12",
-  "digest": "c79e2819cf03e23f6d12e6a329170d87f794401c0b82f5b94af703627881ec97",
+  "index": "c38ae671577ae7421195a08beb188fa80535156a",
+  "digest": "8502cbe29e7c39cca15ae1faf267b0f57e1a32a0b2fa965b44341ff18e7d9d61",
   "teams": {
     "mytd01": {
       "group": "td",
@@ -105,6 +105,34 @@
     "cyrusofficial": {
       "group": "official",
       "label": "CyrusOfficial"
+    },
+    "mytd02ti": {
+      "group": "td",
+      "label": "MyTD02TI"
+    },
+    "mytd01da": {
+      "group": "td",
+      "label": "MyTD01DA"
+    },
+    "mytd01ds": {
+      "group": "td",
+      "label": "MyTD01DS"
+    },
+    "mytd01pt": {
+      "group": "td",
+      "label": "MyTD01PT"
+    },
+    "mytd01ps": {
+      "group": "td",
+      "label": "MyTD01PS"
+    },
+    "mytd01pa": {
+      "group": "td",
+      "label": "MyTD01PA"
+    },
+    "mytd02tc": {
+      "group": "td",
+      "label": "MyTD02TC"
     }
   }
 }
