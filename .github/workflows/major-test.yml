@@ -14,7 +14,7 @@ run-name: Major Test · ${{ inputs.main_team }} vs ${{ inputs.preset == 'پنج 
         type: choice
         required: true
         default: انتخاب نشده
-        options: ["انتخاب نشده", "MyTD01", "MyTD01S", "MyTD01SG", "MyTD01AG", "MyTD01CG", "MyTD01FG", "MyTD01CA", "MyTD01I", "MyTD01SS", "MyTD01PI", "MyTD01PC", "MyTD01OM", "MyTD02S", "MyTD02A", "YuShan2026", "HELIOS2026", "Titas da Robotica", "ITAndroids", "RoboCIn", "Easter", "FRA-UNIted", "Oxsy", "NexusPrime"] # choices-all
+        options: ["انتخاب نشده", "MyTD01", "MyTD01S", "MyTD01SG", "MyTD01AG", "MyTD01CG", "MyTD01FG", "MyTD01CA", "MyTD01I", "MyTD01SS", "MyTD01PI", "MyTD01PC", "MyTD01OM", "MyTD02S", "MyTD02A", "MyTD02N", "MyTD02T", "YuShan2026", "HELIOS2026", "Titas da Robotica", "ITAndroids", "RoboCIn", "Easter", "FRA-UNIted", "Oxsy", "NexusPrime", "CyrusOfficial"] # choices-all
       preset:
         description: ترکیب ذخیره‌شده · با انتخاب ترکیب، پنج خانهٔ دستی را خالی بگذارید
         type: choice
@@ -26,31 +26,31 @@ run-name: Major Test · ${{ inputs.main_team }} vs ${{ inputs.preset == 'پنج 
         type: choice
         required: false
         default: انتخاب نشده
-        options: ["انتخاب نشده", "MyTD01", "MyTD01S", "MyTD01SG", "MyTD01AG", "MyTD01CG", "MyTD01FG", "MyTD01CA", "MyTD01I", "MyTD01SS", "MyTD01PI", "MyTD01PC", "MyTD01OM", "MyTD02S", "MyTD02A", "YuShan2026", "HELIOS2026", "Titas da Robotica", "ITAndroids", "RoboCIn", "Easter", "FRA-UNIted", "Oxsy", "NexusPrime"] # choices-all
+        options: ["انتخاب نشده", "MyTD01", "MyTD01S", "MyTD01SG", "MyTD01AG", "MyTD01CG", "MyTD01FG", "MyTD01CA", "MyTD01I", "MyTD01SS", "MyTD01PI", "MyTD01PC", "MyTD01OM", "MyTD02S", "MyTD02A", "MyTD02N", "MyTD02T", "YuShan2026", "HELIOS2026", "Titas da Robotica", "ITAndroids", "RoboCIn", "Easter", "FRA-UNIted", "Oxsy", "NexusPrime", "CyrusOfficial"] # choices-all
       opponent_2:
         description: حریف ۲ · اختیاری
         type: choice
         required: false
         default: انتخاب نشده
-        options: ["انتخاب نشده", "MyTD01", "MyTD01S", "MyTD01SG", "MyTD01AG", "MyTD01CG", "MyTD01FG", "MyTD01CA", "MyTD01I", "MyTD01SS", "MyTD01PI", "MyTD01PC", "MyTD01OM", "MyTD02S", "MyTD02A", "YuShan2026", "HELIOS2026", "Titas da Robotica", "ITAndroids", "RoboCIn", "Easter", "FRA-UNIted", "Oxsy", "NexusPrime"] # choices-all
+        options: ["انتخاب نشده", "MyTD01", "MyTD01S", "MyTD01SG", "MyTD01AG", "MyTD01CG", "MyTD01FG", "MyTD01CA", "MyTD01I", "MyTD01SS", "MyTD01PI", "MyTD01PC", "MyTD01OM", "MyTD02S", "MyTD02A", "MyTD02N", "MyTD02T", "YuShan2026", "HELIOS2026", "Titas da Robotica", "ITAndroids", "RoboCIn", "Easter", "FRA-UNIted", "Oxsy", "NexusPrime", "CyrusOfficial"] # choices-all
       opponent_3:
         description: حریف ۳ · اختیاری
         type: choice
         required: false
         default: انتخاب نشده
-        options: ["انتخاب نشده", "MyTD01", "MyTD01S", "MyTD01SG", "MyTD01AG", "MyTD01CG", "MyTD01FG", "MyTD01CA", "MyTD01I", "MyTD01SS", "MyTD01PI", "MyTD01PC", "MyTD01OM", "MyTD02S", "MyTD02A", "YuShan2026", "HELIOS2026", "Titas da Robotica", "ITAndroids", "RoboCIn", "Easter", "FRA-UNIted", "Oxsy", "NexusPrime"] # choices-all
+        options: ["انتخاب نشده", "MyTD01", "MyTD01S", "MyTD01SG", "MyTD01AG", "MyTD01CG", "MyTD01FG", "MyTD01CA", "MyTD01I", "MyTD01SS", "MyTD01PI", "MyTD01PC", "MyTD01OM", "MyTD02S", "MyTD02A", "MyTD02N", "MyTD02T", "YuShan2026", "HELIOS2026", "Titas da Robotica", "ITAndroids", "RoboCIn", "Easter", "FRA-UNIted", "Oxsy", "NexusPrime", "CyrusOfficial"] # choices-all
       opponent_4:
         description: حریف ۴ · اختیاری
         type: choice
         required: false
         default: انتخاب نشده
-        options: ["انتخاب نشده", "MyTD01", "MyTD01S", "MyTD01SG", "MyTD01AG", "MyTD01CG", "MyTD01FG", "MyTD01CA", "MyTD01I", "MyTD01SS", "MyTD01PI", "MyTD01PC", "MyTD01OM", "MyTD02S", "MyTD02A", "YuShan2026", "HELIOS2026", "Titas da Robotica", "ITAndroids", "RoboCIn", "Easter", "FRA-UNIted", "Oxsy", "NexusPrime"] # choices-all
+        options: ["انتخاب نشده", "MyTD01", "MyTD01S", "MyTD01SG", "MyTD01AG", "MyTD01CG", "MyTD01FG", "MyTD01CA", "MyTD01I", "MyTD01SS", "MyTD01PI", "MyTD01PC", "MyTD01OM", "MyTD02S", "MyTD02A", "MyTD02N", "MyTD02T", "YuShan2026", "HELIOS2026", "Titas da Robotica", "ITAndroids", "RoboCIn", "Easter", "FRA-UNIted", "Oxsy", "NexusPrime", "CyrusOfficial"] # choices-all
       opponent_5:
         description: حریف ۵ · اختیاری
         type: choice
         required: false
         default: انتخاب نشده
-        options: ["انتخاب نشده", "MyTD01", "MyTD01S", "MyTD01SG", "MyTD01AG", "MyTD01CG", "MyTD01FG", "MyTD01CA", "MyTD01I", "MyTD01SS", "MyTD01PI", "MyTD01PC", "MyTD01OM", "MyTD02S", "MyTD02A", "YuShan2026", "HELIOS2026", "Titas da Robotica", "ITAndroids", "RoboCIn", "Easter", "FRA-UNIted", "Oxsy", "NexusPrime"] # choices-all
+        options: ["انتخاب نشده", "MyTD01", "MyTD01S", "MyTD01SG", "MyTD01AG", "MyTD01CG", "MyTD01FG", "MyTD01CA", "MyTD01I", "MyTD01SS", "MyTD01PI", "MyTD01PC", "MyTD01OM", "MyTD02S", "MyTD02A", "MyTD02N", "MyTD02T", "YuShan2026", "HELIOS2026", "Titas da Robotica", "ITAndroids", "RoboCIn", "Easter", "FRA-UNIted", "Oxsy", "NexusPrime", "CyrusOfficial"] # choices-all
       games:
         description: بازی برای هر حریف · ساده ۱ تا ۲۴ و استاندارد ۱ تا ۱۰، در حد زمان سری
         type: number

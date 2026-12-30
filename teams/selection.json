@@ -1,6 +1,6 @@
 {
-  "index": "7eacf0a59aef5a377015967a9c48672884e8e5b6",
-  "digest": "909de7e452bb8138c36586f7f94bc9d2228b6c95bc79965a4ff441c0ea017d67",
+  "index": "3b2053588ba94be82ec6d2d9357545f384ab0b12",
+  "digest": "c79e2819cf03e23f6d12e6a329170d87f794401c0b82f5b94af703627881ec97",
   "teams": {
     "mytd01": {
       "group": "td",
@@ -93,6 +93,18 @@
     "nexusprime": {
       "group": "official",
       "label": "NexusPrime"
+    },
+    "mytd02n": {
+      "group": "td",
+      "label": "MyTD02N"
+    },
+    "mytd02t": {
+      "group": "td",
+      "label": "MyTD02T"
+    },
+    "cyrusofficial": {
+      "group": "official",
+      "label": "CyrusOfficial"
     }
   }
 }

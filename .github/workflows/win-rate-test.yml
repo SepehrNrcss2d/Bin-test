@@ -23,13 +23,13 @@ run-name: >-
         type: choice
         required: true
         default: انتخاب نشده
-        options: ["انتخاب نشده", "MyTD01", "MyTD01S", "MyTD01SG", "MyTD01AG", "MyTD01CG", "MyTD01FG", "MyTD01CA", "MyTD01I", "MyTD01SS", "MyTD01PI", "MyTD01PC", "MyTD01OM", "MyTD02S", "MyTD02A", "YuShan2026", "HELIOS2026", "Titas da Robotica", "ITAndroids", "RoboCIn", "Easter", "FRA-UNIted", "Oxsy", "NexusPrime"] # choices-all
+        options: ["انتخاب نشده", "MyTD01", "MyTD01S", "MyTD01SG", "MyTD01AG", "MyTD01CG", "MyTD01FG", "MyTD01CA", "MyTD01I", "MyTD01SS", "MyTD01PI", "MyTD01PC", "MyTD01OM", "MyTD02S", "MyTD02A", "MyTD02N", "MyTD02T", "YuShan2026", "HELIOS2026", "Titas da Robotica", "ITAndroids", "RoboCIn", "Easter", "FRA-UNIted", "Oxsy", "NexusPrime", "CyrusOfficial"] # choices-all
       second:
         description: تیم دوم · حریف
         type: choice
         required: true
         default: انتخاب نشده
-        options: ["انتخاب نشده", "MyTD01", "MyTD01S", "MyTD01SG", "MyTD01AG", "MyTD01CG", "MyTD01FG", "MyTD01CA", "MyTD01I", "MyTD01SS", "MyTD01PI", "MyTD01PC", "MyTD01OM", "MyTD02S", "MyTD02A", "YuShan2026", "HELIOS2026", "Titas da Robotica", "ITAndroids", "RoboCIn", "Easter", "FRA-UNIted", "Oxsy", "NexusPrime"] # choices-all
+        options: ["انتخاب نشده", "MyTD01", "MyTD01S", "MyTD01SG", "MyTD01AG", "MyTD01CG", "MyTD01FG", "MyTD01CA", "MyTD01I", "MyTD01SS", "MyTD01PI", "MyTD01PC", "MyTD01OM", "MyTD02S", "MyTD02A", "MyTD02N", "MyTD02T", "YuShan2026", "HELIOS2026", "Titas da Robotica", "ITAndroids", "RoboCIn", "Easter", "FRA-UNIted", "Oxsy", "NexusPrime", "CyrusOfficial"] # choices-all
       profile:
         description: تعداد بازی و موتور · هر بازی از صفر شروع می‌شود (Fresh)
         type: choice

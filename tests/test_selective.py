@@ -169,6 +169,51 @@ class SelectiveTests(unittest.TestCase):
                         with self.assertRaises(ConfigError):
                             team_ids(values, teams)
 
+    def test_nt_and_cyrus_archive_launch_contract(self):
+        from bintest import major, win_rate
+        from bintest.isolated import layout
+
+        lock = read_json(LOCK)
+        rows = dict.fromkeys(lock['teams'])
+        for key in ('mytd02n', 'mytd02t', 'cyrusofficial'):
+            row = lock['teams'][key]
+            name = row['label'] if key == 'cyrusofficial' else 'TD'
+            rows[key] = dict(row, name=name, root=row['label'], sha256='d'*64)
+        index = dict(schema=1, teams=rows)
+        for engine in ENGINES:
+            for first, second in [('MyTD02N', 'MyTD02T'), ('MyTD02N', 'CyrusOfficial'),
+                                  ('CyrusOfficial', 'MyTD02T')]:
+                opt = options(FORM | dict(first=first, second=second, engine=engine))
+                specs = selected_specs(opt, index, lock)
+                plan = make_plan(opt, specs)
+                self.assertEqual(len(plan['matches']), 2)
+                for m in plan['matches']:
+                    self.assertNotEqual(m['name_left'], m['name_right'])
+                    for side in ('left','right'):
+                        key = m[side]
+                        s = specs[key]
+                        name = m['name_'+side]
+                        if key == 'cyrusofficial':
+                            self.assertEqual((name, s['launcher']), ('CyrusOfficial','robocup_player'))
+                            self.assertEqual(layout(s)[-1], 'CyrusOfficial/start')
+                            args = command('node',s,side,m,{})
+                            self.assertEqual((args[-3], args[-1]), ('./start','.'))
+                        else:
+                            self.assertEqual(name, 'TD' if 'cyrusofficial' in specs else s['label'])
+                req = major.parse(dict(main_team=first, opponent_1=second, mode=MODES[0],
+                                       engine=engine, games='1'))
+                self.assertEqual(set(major.preview_specs(req,0)),set(specs))
+                for profile, (profile_engine, games) in win_rate.PROFILES.items():
+                    if engine != profile_engine:
+                        continue
+                    req = win_rate.parse(dict(first=first, second=second, mode=MODES[0], profile=profile))
+                    plan = win_rate.schedule(req,win_rate.seeds(req),specs)
+                    self.assertEqual(len(plan['matches']), games)
+        for field in ('root','name','sha256'):
+            bad = dict(rows, cyrusofficial=rows['cyrusofficial'] | {field:'unexpected'})
+            with self.assertRaises(ConfigError):
+                selected_specs(opt, dict(index, teams=bad), lock)
+
     def test_archive_check_stops_before_server_or_teams(self):
         with tempfile.TemporaryDirectory() as tmp:
             opt = options(FORM | dict(mode=MODES[0], games='1', second='YuShan2026'))

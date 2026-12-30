@@ -11,7 +11,7 @@ from dataclasses import dataclass
 from .config import ROOT, ConfigError, bounded_int, load_catalog, read_json, require
 from .planning import MAX_CONTINUOUS, MAX_SEED
 from .selection import (EMPTY, ENGINES, LOCK, MODES, FormError, check_input, make_plan,
-                        validate_lock)
+                        official_spec, validate_lock)
 
 PRESETS = ROOT / "teams/major-presets.json"
 MANUAL = "انتخاب دستی"
@@ -177,9 +177,7 @@ def preview_specs(req, index):
     for key in ids:
         label = public[key]["label"]
         if public[key]["group"] == "official":
-            spec = official[key]
-            require(spec["label"] == label and spec["launcher"] == "robocup_player", "catalog drift")
-            specs[key] = spec
+            specs[key] = official_spec(key, label, official)
         else:
             specs[key] = dict(label=label, name=label if both else "TD", sha256="0"*64)
     return specs

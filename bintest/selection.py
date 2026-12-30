@@ -138,6 +138,29 @@ def make_plan(opt, teams):
     return plan
 
 
+def official_spec(key, label, catalog, row=None):
+    """Use the same identity and launch contract for planning and preparation."""
+    if key == 'cyrusofficial':
+        # Source build kept in the archive, outside the public competition release.
+        # The digest comes from the authenticated index, never from dispatch.
+        root = 'CyrusOfficial'
+        require(label == root and key not in catalog, 'archive identity')
+        if row is not None:
+            require(row['name'] == root and row['root'] == root
+                    and re.fullmatch('[a-f0-9]{64}', row['sha256']), 'archive pin')
+        return dict(label=root, name=root, workdir=root, start=root+'/start',
+                    launcher='robocup_player', args=[], libraries=[root+'/lib'],
+                    executables=[root+'/sample_player', root+'/sample_coach'],
+                    sha256=row['sha256'] if row is not None else '0'*64)
+
+    require(key in catalog, 'unknown official team')
+    spec = catalog[key]
+    require(spec['label'] == label and spec['launcher'] == 'robocup_player', 'catalog drift')
+    if row is not None:
+        require(spec['sha256'] == row['sha256'] and spec['name'] == row['name'], 'official pin')
+    return spec
+
+
 def selected_specs(opt,index,lock):
     require(index['schema']==1 and set(index['teams'])==set(lock['teams']),'catalog drift')
     official = load_catalog(ROOT/'teams/catalog.json')
@@ -153,10 +176,7 @@ def selected_specs(opt,index,lock):
             specs[key] = dict(label=label,name='TD',workdir=row['root'],launcher='team_client',
                               sha256=row['sha256'])
         else:
-            spec=official[key]
-            require(spec['sha256']==row['sha256'] and spec['name']==row['name']
-                    and spec['label']==label and spec['launcher']=='robocup_player','official pin')
-            specs[key]=spec
+            specs[key] = official_spec(key, label, official, row)
     if all(s['launcher']=='team_client' for s in specs.values()):
         for spec in specs.values():
             spec['name']=spec['label']
