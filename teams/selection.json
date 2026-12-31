@@ -1,6 +1,6 @@
 {
-  "index": "c38ae671577ae7421195a08beb188fa80535156a",
-  "digest": "8502cbe29e7c39cca15ae1faf267b0f57e1a32a0b2fa965b44341ff18e7d9d61",
+  "index": "1dc51f261ab49ae7a212795786243155b3306348",
+  "digest": "5829291acd6298ef4410ba99e9def478d6df388fac67489646a28d6f395cb2be",
   "teams": {
     "mytd01": {
       "group": "td",
@@ -133,6 +133,10 @@
     "mytd02tc": {
       "group": "td",
       "label": "MyTD02TC"
+    },
+    "mytd02x": {
+      "group": "td",
+      "label": "MyTD02X"
     }
   }
 }
