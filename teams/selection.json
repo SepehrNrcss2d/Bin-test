@@ -1,6 +1,6 @@
 {
-  "index": "1dc51f261ab49ae7a212795786243155b3306348",
-  "digest": "5829291acd6298ef4410ba99e9def478d6df388fac67489646a28d6f395cb2be",
+  "index": "3233e07b2b9ff66d25721739bd579292c632dcc5",
+  "digest": "15fae0bce17498fc4cd42cb2fef1a74185342c898238919b303d1ffc445f7f12",
   "teams": {
     "mytd01": {
       "group": "td",
@@ -137,6 +137,22 @@
     "mytd02x": {
       "group": "td",
       "label": "MyTD02X"
+    },
+    "td01": {
+      "group": "td",
+      "label": "TD01"
+    },
+    "td02": {
+      "group": "td",
+      "label": "TD02"
+    },
+    "mycyruslt": {
+      "group": "td",
+      "label": "MyCyrusLT"
+    },
+    "mytd02x02": {
+      "group": "td",
+      "label": "MyTD02X02"
     }
   }
 }

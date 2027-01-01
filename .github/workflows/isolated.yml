@@ -14,13 +14,13 @@ run-name: ${{ inputs.mode == 'اجرای مسابقه' && 'مسابقه' || 'ک�
         type: choice
         required: true
         default: انتخاب نشده
-        options: ["انتخاب نشده", "MyTD01", "MyTD01S", "MyTD01SG", "MyTD01AG", "MyTD01CG", "MyTD01FG", "MyTD01CA", "MyTD01I", "MyTD01SS", "MyTD01PI", "MyTD01PC", "MyTD01OM", "MyTD02S", "MyTD02A", "MyTD02N", "MyTD02T", "MyTD02TI", "MyTD01DA", "MyTD01DS", "MyTD01PT", "MyTD01PS", "MyTD01PA", "MyTD02TC", "MyTD02X", "YuShan2026", "HELIOS2026", "Titas da Robotica", "ITAndroids", "RoboCIn", "Easter", "FRA-UNIted", "Oxsy", "NexusPrime", "CyrusOfficial"] # choices-all
+        options: ["انتخاب نشده", "MyTD01", "MyTD01S", "MyTD01SG", "MyTD01AG", "MyTD01CG", "MyTD01FG", "MyTD01CA", "MyTD01I", "MyTD01SS", "MyTD01PI", "MyTD01PC", "MyTD01OM", "MyTD02S", "MyTD02A", "MyTD02N", "MyTD02T", "MyTD02TI", "MyTD01DA", "MyTD01DS", "MyTD01PT", "MyTD01PS", "MyTD01PA", "MyTD02TC", "MyTD02X", "TD01", "TD02", "MyCyrusLT", "MyTD02X02", "YuShan2026", "HELIOS2026", "Titas da Robotica", "ITAndroids", "RoboCIn", "Easter", "FRA-UNIted", "Oxsy", "NexusPrime", "CyrusOfficial"] # choices-all
       second:
         description: تیم دوم · دو تیم متفاوت، دست‌کم یک نسخهٔ MyTD
         type: choice
         required: true
         default: انتخاب نشده
-        options: ["انتخاب نشده", "MyTD01", "MyTD01S", "MyTD01SG", "MyTD01AG", "MyTD01CG", "MyTD01FG", "MyTD01CA", "MyTD01I", "MyTD01SS", "MyTD01PI", "MyTD01PC", "MyTD01OM", "MyTD02S", "MyTD02A", "MyTD02N", "MyTD02T", "MyTD02TI", "MyTD01DA", "MyTD01DS", "MyTD01PT", "MyTD01PS", "MyTD01PA", "MyTD02TC", "MyTD02X", "YuShan2026", "HELIOS2026", "Titas da Robotica", "ITAndroids", "RoboCIn", "Easter", "FRA-UNIted", "Oxsy", "NexusPrime", "CyrusOfficial"] # choices-all
+        options: ["انتخاب نشده", "MyTD01", "MyTD01S", "MyTD01SG", "MyTD01AG", "MyTD01CG", "MyTD01FG", "MyTD01CA", "MyTD01I", "MyTD01SS", "MyTD01PI", "MyTD01PC", "MyTD01OM", "MyTD02S", "MyTD02A", "MyTD02N", "MyTD02T", "MyTD02TI", "MyTD01DA", "MyTD01DS", "MyTD01PT", "MyTD01PS", "MyTD01PA", "MyTD02TC", "MyTD02X", "TD01", "TD02", "MyCyrusLT", "MyTD02X02", "YuShan2026", "HELIOS2026", "Titas da Robotica", "ITAndroids", "RoboCIn", "Easter", "FRA-UNIted", "Oxsy", "NexusPrime", "CyrusOfficial"] # choices-all
       engine:
         description: موتور مسابقه
         type: choice
